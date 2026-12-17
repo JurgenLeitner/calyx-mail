@@ -52,6 +52,13 @@ export class SettingsPanel {
         this.body.focus();
     }
 
+    /** Re-read preferences changed elsewhere (title-bar toggle, shortcuts) and redraw in place. */
+    async refresh(): Promise<void> {
+        if (!this.prefs) return;
+        [this.prefs, this.info] = await Promise.all([invoke<Prefs>("prefs:get"), invoke<AppInfo>("app:info")]);
+        this.renderPage(true);
+    }
+
     showSection(section: SectionId): void {
         this.section = section;
         this.renderNav();
