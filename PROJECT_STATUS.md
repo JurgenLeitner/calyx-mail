@@ -20,7 +20,7 @@ _Last updated: 2026-12-17 — v1.0.0_
 | M2 Visual redesign | ✅ (signed-in mailbox look to be verified by owner) | Design system, 6 themes, shell, settings, token + refinement layers, AI hiding, sign-in fixes |
 | M3 Storage & desktop | ✅ | Cache cap, monitoring, cleanup, crash-dump removal, notifications, badge, tray, shortcuts, downloads, autostart |
 | M4 Testing & hardening | ✅ automated / ⏳ manual | Unit 14/14, E2E 15/15, packaged smoke pass; signed-in checklist in docs/TESTING.md pending (owner) |
-| M5 Packaging & release | ✅ Windows / ⏳ Linux via CI | NSIS + portable built and smoke-tested; Linux AppImage/pacman/tar.gz built by GitHub Actions on tag |
+| M5 Packaging & release | ✅ | Windows NSIS + portable built locally and smoke-tested; Linux AppImage/pacman/tar.gz built and unit-tested on GitHub Actions (Ubuntu); v1.0.0 released |
 
 ## Key technical decisions
 
@@ -43,7 +43,7 @@ HTTP cache capped from the allowance; shader cache disabled; cookie encryption f
 | 12–13 | Storage controlled; monitoring & cleanup | ✅ E2E (report + cleanup) |
 | 14 | No unauthorised destinations | ✅ E2E observed hosts; network policy unit tests |
 | 15 | No AI/telemetry/analytics | ✅ none in Calyx; Proton's blocked by default |
-| 16 | Windows 11 & Arch | ✅ Windows tested / ⏳ Arch (CI build; owner test on Omarchy) |
+| 16 | Windows 11 & Arch | ✅ Windows tested / ⏳ Arch runtime test by owner (packages build + unit tests pass in Linux CI; no Linux machine available to the developer) |
 | 17–18 | Visual improvement; responsive | ✅ shell & sign-in screenshots; ⏳ owner mailbox review |
 | 19 | Proton security not weakened | ✅ no CSP/header changes, no injected JS, sandbox, fuses |
 | 20 | Installable without dev tools | ✅ installer/portable |
