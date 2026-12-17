@@ -24,6 +24,18 @@ const check = async (name, fn) => {
     }
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Proton redirects mail.proton.me -> account.proton.me on first load; retry evaluations across that navigation.
+const evalSettled = async (page, fn) => {
+    for (let i = 0; ; i++) {
+        try {
+            return await page.evaluate(fn);
+        } catch (e) {
+            if (i >= 5 || !/context was destroyed|navigation/i.test(String(e))) throw e;
+            await page.waitForLoadState("load").catch(() => undefined);
+            await sleep(500);
+        }
+    }
+};
 
 const app = await electron.launch({
     args: ["."],
@@ -64,12 +76,13 @@ try {
 
     await check("Proton page is loaded from Proton directly", async () => {
         assert.ok(proton, "no proton page found");
-        await proton.waitForLoadState("domcontentloaded");
+        await proton.waitForURL(/account\.proton\.me|mail\.proton\.me\/u\//, {timeout: 30_000}).catch(() => undefined);
+        await proton.waitForLoadState("load");
         assert.match(new URL(proton.url()).hostname, /^(mail|account)\.proton\.me$/);
     });
 
     await check("Proton page has no Node.js, no bridge, no preload", async () => {
-        const r = await proton.evaluate(() => ({req: typeof require, proc: typeof process, calyx: typeof window.calyx}));
+        const r = await evalSettled(proton, () => ({req: typeof require, proc: typeof process, calyx: typeof window.calyx}));
         assert.deepEqual(r, {req: "undefined", proc: "undefined", calyx: "undefined"});
     });
 
@@ -118,9 +131,15 @@ try {
         await sleep(label === "Storage" ? 2500 : 500);
         await shell.screenshot({path: path.join(out, `1${i}-settings-${label.toLowerCase().replace(/[^a-z]+/g, "-")}.png`)});
     }
-    await shell.evaluate(() => window.calyx.invoke("prefs:set", {appearance: {theme: "soft-dark"}}));
     await shell.locator(".nav-item", {hasText: "Appearance"}).click();
-    await sleep(600);
+    await sleep(400);
+    // Change the theme from outside the panel (as the title-bar toggle does); the panel must follow.
+    await shell.evaluate(() => window.calyx.invoke("prefs:set", {appearance: {theme: "soft-dark"}}));
+    await sleep(800);
+    await check("settings panel follows preference changes made elsewhere", async () => {
+        const checked = await shell.locator('.segmented button[aria-checked="true"]').first().textContent();
+        assert.equal(checked, "Dark");
+    });
     await shell.screenshot({path: path.join(out, "20-settings-appearance-dark.png")});
 
     await check("storage report measures the profile and finds no mailbox archive", async () => {

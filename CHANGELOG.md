@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Settings no longer show stale values (for example the Mode control) after the theme or safe mode is changed from the title bar or a shortcut while Settings is open.
+- End-to-end tests now tolerate Proton's sign-in redirect instead of failing intermittently.
+
 ## 1.0.0 — 2026-12-17
 
 First stable release.

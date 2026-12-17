@@ -96,6 +96,8 @@ const applyState = (s: ShellState): void => {
     if (s.settingsOpen && !prev?.settingsOpen) {
         panel.hidden = false;
         void settings.open();
+    } else if (s.settingsOpen && prev && prev.safeMode !== s.safeMode) {
+        void settings.refresh();
     } else if (!s.settingsOpen) {
         panel.hidden = true;
     }
@@ -157,7 +159,10 @@ const showToast = (t: ShellToast): void => {
 // ------------------------------------------------------------------ wiring
 
 const b = bridge();
-b.on("shell:theme", (p) => applyTheme(p as ShellTheme));
+b.on("shell:theme", (p) => {
+    applyTheme(p as ShellTheme);
+    if (state?.settingsOpen) void settings.refresh();
+});
 b.on("shell:state", (p) => applyState(p as ShellState));
 b.on("shell:toast", (p) => showToast(p as ShellToast));
 
