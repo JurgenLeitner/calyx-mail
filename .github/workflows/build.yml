@@ -1,0 +1,54 @@
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  linux:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y libarchive-tools rpm
+      - run: npm ci
+      - run: npm run dist:linux
+        env:
+          ELECTRON_BUILDER_PUBLISH: never
+      - name: Checksums
+        run: cd release && sha256sum *.AppImage *.pacman *.tar.gz > SHA256SUMS-linux.txt && cat SHA256SUMS-linux.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            release/*.AppImage
+            release/*.pacman
+            release/*.tar.gz
+            release/SHA256SUMS-linux.txt
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Calyx ${GITHUB_REF_NAME#v}" --notes "See CHANGELOG.md"
+          gh release upload "$GITHUB_REF_NAME" release/*.AppImage release/*.pacman release/*.tar.gz release/SHA256SUMS-linux.txt --clobber

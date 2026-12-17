@@ -1,0 +1,69 @@
+# Project status
+
+_Last updated: 2026-12-17 — v1.0.0_
+
+## Where things are
+
+| Item | Location |
+|---|---|
+| Private repository | https://github.com/JurgenLeitner/calyx-mail (private) |
+| Local working copy | `D:\Dev\calyx-mail` |
+| Reference clones (not part of repo) | `D:\Dev\_ref\electronmail`, `D:\Dev\_ref\webclients` (sparse) |
+| ElectronMail reference | branch `reference/electronmail` (unmodified), remote `electronmail-upstream` (push disabled) |
+
+## Milestones
+
+| Milestone | Status | Notes |
+|---|---|---|
+| M0 Setup & assessment | ✅ | Private repo; ElectronMail & WebClients analysed; Option B selected (ARCHITECTURE.md) |
+| M1 Foundation | ✅ | Identity "Calyx" (`app.calyx.mail`), own icon/data dir; direct Proton connectivity; no Bridge/DB/sync; basic storage mgmt |
+| M2 Visual redesign | ✅ (signed-in mailbox look to be verified by owner) | Design system, 6 themes, shell, settings, token + refinement layers, AI hiding, sign-in fixes |
+| M3 Storage & desktop | ✅ | Cache cap, monitoring, cleanup, crash-dump removal, notifications, badge, tray, shortcuts, downloads, autostart |
+| M4 Testing & hardening | ✅ automated / ⏳ manual | Unit 14/14, E2E 15/15, packaged smoke pass; signed-in checklist in docs/TESTING.md pending (owner) |
+| M5 Packaging & release | ✅ Windows / ⏳ Linux via CI | NSIS + portable built and smoke-tested; Linux AppImage/pacman/tar.gz built by GitHub Actions on tag |
+
+## Key technical decisions
+
+See ARCHITECTURE.md §3 (decision log). Highlights: live Proton web app in a
+preload-free sandboxed view; CSS-only presentation on Proton theming variables
+with automatic fallback; Proton telemetry and Lumo AI blocked by default;
+HTTP cache capped from the allowance; shader cache disabled; cookie encryption fuse.
+
+## Acceptance criteria (§12) — current evidence
+
+| # | Criterion | Status |
+|---|---|---|
+| 1 | Direct Proton, no Bridge | ✅ by design + E2E (Proton hosts only) |
+| 2 | Auth & 2FA | ⏳ owner (Proton's own flow, unchanged) |
+| 3–4 | Proton functionality; changes reflected | ⏳ owner checklist (Proton's own client, unchanged) |
+| 5–8 | No archive; bodies/attachments not retained; on-demand | ✅ by design; storage inventory shows only cache/session; ⏳ owner measurements while signed in |
+| 9 | No custom search/indexing | ✅ none exists |
+| 10 | Proton search available | ⏳ owner |
+| 11 | Content indexing off by default | ✅ Proton default off; Calyx setting off; detection + warning |
+| 12–13 | Storage controlled; monitoring & cleanup | ✅ E2E (report + cleanup) |
+| 14 | No unauthorised destinations | ✅ E2E observed hosts; network policy unit tests |
+| 15 | No AI/telemetry/analytics | ✅ none in Calyx; Proton's blocked by default |
+| 16 | Windows 11 & Arch | ✅ Windows tested / ⏳ Arch (CI build; owner test on Omarchy) |
+| 17–18 | Visual improvement; responsive | ✅ shell & sign-in screenshots; ⏳ owner mailbox review |
+| 19 | Proton security not weakened | ✅ no CSP/header changes, no injected JS, sandbox, fuses |
+| 20 | Installable without dev tools | ✅ installer/portable |
+
+## Known issues / limitations
+
+* Mailbox refinements were written against Proton's source (Dec 2026) but could
+  not be visually verified signed-in by the developer (no access to a real
+  mailbox by design). The automatic fallback limits the impact; please report
+  anything odd and use safe mode meanwhile.
+* Storage allowance is a managed soft limit (Chromium has no global cap); see STORAGE.md.
+* Notification click focus: relies on Proton calling `window.focus()`; if a
+  click does not raise the window on some Linux compositors, use the tray.
+* Builds are not code-signed (SmartScreen warning on first run).
+* Installed size (~310 MB) is dominated by Electron/Chromium.
+* Windows unread badge shows the count of the *current* folder (from Proton's title).
+
+## Next steps
+
+1. Owner: run docs/TESTING.md manual checklist signed in; record storage numbers in STORAGE.md.
+2. Owner: install on Omarchy/Hyprland from the pacman package; verify Wayland, tray, notifications.
+3. Tune `resources/proton/refinements.css` against the real signed-in mailbox (screenshots welcome).
+4. Optional: `mailto:` handler registration; Ctrl+F find-in-page for the open message.

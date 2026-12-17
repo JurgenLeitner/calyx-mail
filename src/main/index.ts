@@ -1,0 +1,435 @@
+/**
+ * Calyx — main process entry point.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import {app, dialog, ipcMain, Menu, nativeTheme, session, shell, type IpcMainInvokeEvent, type Session} from "electron";
+
+import {APP_ACTIONS, STORAGE_CLEAR_KINDS, type AppAction, type AppInfo, type ShellTheme, type StorageClearKind} from "../shared/ipc.js";
+import {httpCacheBudgetMB, type Prefs} from "../shared/prefs.js";
+import {resolveActiveTheme, shellVariables} from "../shared/proton-css.js";
+import {APP_ID, APP_NAME, PROTON_PARTITION, RESOURCES_ROOT, UI_ORIGIN} from "./constants.js";
+import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, installDownloadHandler, resolveDownloadFolder, revealFile, TrayController} from "./desktop.js";
+import {createLogger, initLogger} from "./logger.js";
+import {installNetworkPolicy, lockDownShellSession, networkDiagnostics, purifyUserAgent} from "./network.js";
+import {PrefsStore} from "./prefs-store.js";
+import {Presentation} from "./presentation.js";
+import {
+    applyProtonPermissions,
+    applyShellPermissions,
+    devToolsAllowed,
+    installWebContentsGuards,
+    openExternalSafely,
+    registerPrivilegedSchemes,
+    registerUiProtocol,
+} from "./security.js";
+import {runStartupCleanup, StorageManager} from "./storage.js";
+import {MainWindow} from "./window.js";
+
+const MB = 1024 * 1024;
+
+// ------------------------------------------------------------------ identity & data directory
+
+app.setName(APP_NAME);
+if (process.env["PORTABLE_EXECUTABLE_DIR"]) {
+    // Portable build: keep all data beside the executable.
+    app.setPath("userData", path.join(process.env["PORTABLE_EXECUTABLE_DIR"], "Calyx-data"));
+} else if (!app.isPackaged && process.env["CALYX_TEST_PROFILE"]) {
+    // Automated tests run against a throw-away synthetic profile.
+    app.setPath("userData", path.resolve(process.env["CALYX_TEST_PROFILE"]));
+}
+const dataDir = app.getPath("userData");
+app.setPath("crashDumps", path.join(dataDir, "Crashpad"));
+app.setAppLogsPath(path.join(dataDir, "logs"));
+initLogger(path.join(dataDir, "logs"), !app.isPackaged && process.env["CALYX_LOG_LEVEL"] === "debug" ? "debug" : "warn");
+const log = createLogger("main");
+
+const firstRun = !fs.existsSync(path.join(dataDir, "preferences.json"));
+runStartupCleanup(dataDir);
+const prefsStore = new PrefsStore(dataDir);
+if (firstRun && process.platform === "linux") {
+    // On Linux Chromium downloads spelling dictionaries from Google; opt-in only.
+    prefsStore.update({privacy: {spellcheck: false}});
+}
+
+let safeMode = process.argv.includes("--safe-mode");
+
+// A packaged build refuses remote debugging unless explicitly unlocked for diagnostics.
+if (app.isPackaged && !process.argv.includes("--calyx-devtools")) {
+    const sw = app.commandLine;
+    if (sw.hasSwitch("remote-debugging-port") || sw.hasSwitch("remote-debugging-pipe") || sw.hasSwitch("inspect") || sw.hasSwitch("inspect-brk")) {
+        log.error("debugging switches refused in packaged build");
+        app.exit(1);
+    }
+}
+
+// ------------------------------------------------------------------ engine switches (before ready)
+
+const startupPrefs = prefsStore.get();
+app.commandLine.appendSwitch("disk-cache-size", String(httpCacheBudgetMB(startupPrefs.storage.allowanceMB) * MB));
+// Don't persist compiled GPU shaders (~10 MB); they are rebuilt quickly at startup.
+app.commandLine.appendSwitch("disable-gpu-shader-disk-cache");
+if (process.platform === "linux") {
+    // Native Wayland where available (Hyprland, Omarchy), X11 otherwise.
+    app.commandLine.appendSwitch("ozone-platform-hint", "auto");
+    app.commandLine.appendSwitch("enable-features", "WaylandWindowDecorations");
+}
+app.enableSandbox();
+registerPrivilegedSchemes();
+if (process.platform === "win32") app.setAppUserModelId(APP_ID);
+Menu.setApplicationMenu(null);
+
+if (!app.requestSingleInstanceLock()) {
+    app.quit();
+} else {
+    void app.whenReady().then(bootstrap).catch((e) => {
+        log.error("bootstrap failed", e);
+        dialog.showErrorBox(APP_NAME, "Calyx could not start. See the log in the data folder.");
+        app.exit(1);
+    });
+}
+
+// ------------------------------------------------------------------ bootstrap
+
+let mainWindow: MainWindow | null = null;
+let protonSession: Session;
+let presentation: Presentation;
+let storage: StorageManager;
+let tray: TrayController;
+let lastDownload: string | null = null;
+let quitting = false;
+
+const iconPath = (): string => path.join(RESOURCES_ROOT, "icons", "icon.png");
+
+const currentTheme = () => resolveActiveTheme(prefsStore.get(), nativeTheme.shouldUseDarkColors);
+
+const shellTheme = (): ShellTheme => {
+    const theme = currentTheme();
+    const prefs = prefsStore.get();
+    return {mode: theme.mode, themeId: theme.id, vars: shellVariables(prefs, theme), reduceMotion: prefs.appearance.reduceMotion};
+};
+
+/** Make prefers-color-scheme in Proton follow the active Calyx theme. */
+const syncNativeTheme = (prefs: Prefs): void => {
+    const choice = prefs.appearance.theme;
+    if (choice === "system") nativeTheme.themeSource = "system";
+    else nativeTheme.themeSource = resolveActiveTheme(prefs, false).mode;
+};
+
+const applyAppearance = async (): Promise<void> => {
+    if (!mainWindow) return;
+    mainWindow.pushTheme(shellTheme());
+    await presentation.apply(mainWindow.proton.webContents);
+    mainWindow.setState({safeMode, refinementsDegraded: presentation.isDegraded});
+};
+
+async function bootstrap(): Promise<void> {
+    const shellSession = session.defaultSession;
+    registerUiProtocol(shellSession);
+    lockDownShellSession(shellSession);
+    applyShellPermissions(shellSession);
+
+    protonSession = session.fromPartition(PROTON_PARTITION);
+    const ua = purifyUserAgent(protonSession.getUserAgent());
+    protonSession.setUserAgent(ua);
+    app.userAgentFallback = ua;
+    installNetworkPolicy(protonSession, {
+        blockTelemetry: () => prefsStore.get().privacy.blockProtonTelemetry,
+        blockThirdParty: () => prefsStore.get().privacy.blockThirdPartyRequests,
+        blockProtonAi: () => prefsStore.get().privacy.hideProtonAi,
+        allowHost: (host) => process.platform === "linux" && prefsStore.get().privacy.spellcheck && host === "redirector.gvt1.com",
+    });
+    applyProtonPermissions(protonSession, () => prefsStore.get().notifications.enabled);
+    protonSession.setSpellCheckerEnabled(prefsStore.get().privacy.spellcheck);
+
+    installWebContentsGuards(() => ({
+        width: 1000,
+        height: 760,
+        autoHideMenuBar: true,
+        backgroundColor: shellTheme().vars["--c-reader"],
+        icon: iconPath(),
+        webPreferences: {
+            partition: PROTON_PARTITION,
+            sandbox: true,
+            contextIsolation: true,
+            nodeIntegration: false,
+            webSecurity: true,
+            devTools: devToolsAllowed(),
+            navigateOnDragDrop: false,
+            safeDialogs: true,
+        },
+    }));
+
+    syncNativeTheme(prefsStore.get());
+
+    presentation = new Presentation(
+        () => prefsStore.get(),
+        () => currentTheme(),
+        () => safeMode,
+        (degraded) => {
+            mainWindow?.setState({refinementsDegraded: degraded});
+            if (degraded) {
+                mainWindow?.toast({
+                    kind: "warning",
+                    message: "Proton's layout changed. Calyx switched to colour-only styling so everything keeps working.",
+                });
+            }
+        },
+    );
+
+    storage = new StorageManager({
+        dataDir,
+        installDir: path.dirname(process.execPath),
+        protonSession: () => protonSession,
+        shellSession: () => shellSession,
+        protonContents: () => mainWindow?.proton.webContents ?? null,
+        prefs: () => prefsStore.get(),
+    });
+
+    tray = new TrayController(iconPath(), {
+        show: () => mainWindow?.show(),
+        settings: () => {
+            mainWindow?.show();
+            mainWindow?.setState({settingsOpen: true});
+        },
+        safeMode: () => void handleAction("enter-safe-mode"),
+        quit: () => void handleAction("quit"),
+    });
+    tray.sync(prefsStore.get().tray.enabled);
+
+    installDownloadHandler(
+        protonSession,
+        () => prefsStore.get(),
+        ({ok, file, name}) => {
+            if (ok && file) {
+                lastDownload = file;
+                mainWindow?.toast({kind: "success", message: `Saved ${name}`, action: "show-last-download", actionLabel: "Show in folder"});
+            } else {
+                mainWindow?.toast({kind: "error", message: `Download of ${name} did not complete.`});
+            }
+        },
+    );
+
+    registerIpc();
+    createMainWindow();
+
+    nativeTheme.on("updated", () => {
+        if (prefsStore.get().appearance.theme === "system") void applyAppearance();
+    });
+
+    prefsStore.on("change", (next: Prefs, prev: Prefs) => {
+        if (
+            JSON.stringify(next.appearance) !== JSON.stringify(prev.appearance) ||
+            JSON.stringify(next.layout) !== JSON.stringify(prev.layout) ||
+            next.privacy.hideProtonAi !== prev.privacy.hideProtonAi
+        ) {
+            if (next.appearance.refinements && !prev.appearance.refinements) presentation.resetDegraded();
+            syncNativeTheme(next);
+            void applyAppearance();
+        }
+        if (next.tray.enabled !== prev.tray.enabled) tray.sync(next.tray.enabled);
+        if (next.startup.launchAtLogin !== prev.startup.launchAtLogin) applyLaunchAtLogin(next.startup.launchAtLogin);
+        if (next.privacy.spellcheck !== prev.privacy.spellcheck) protonSession.setSpellCheckerEnabled(next.privacy.spellcheck);
+        if (next.notifications.unreadBadge !== prev.notifications.unreadBadge && mainWindow) {
+            applyUnreadBadge(mainWindow.win, 0, null);
+            mainWindow.pushState();
+        }
+        if (next.storage.allowanceMB !== prev.storage.allowanceMB) {
+            void storage.enforce().then((warning) => warning && mainWindow?.setState({storageWarning: warning}));
+        }
+    });
+
+    // Startup storage check (after first paint), then periodic monitoring.
+    setTimeout(() => {
+        void storage.enforce().then((warning) => {
+            if (warning) mainWindow?.setState({storageWarning: warning});
+        });
+    }, 8_000);
+    storage.startMonitoring((warning) => mainWindow?.setState({storageWarning: warning}));
+}
+
+function createMainWindow(): void {
+    mainWindow = new MainWindow({
+        prefs: prefsStore,
+        protonSession,
+        preloadPath: MainWindow.preloadPath(),
+        iconPath: process.platform === "linux" ? iconPath() : undefined,
+        initialTheme: shellTheme,
+        safeMode: () => safeMode,
+        onAction: (a) => void handleAction(a as AppAction),
+        onUnreadChange: (n) => tray.setUnread(n),
+    });
+    presentation.attach(mainWindow.proton.webContents);
+    mainWindow.proton.webContents.on("did-create-window", (child) => presentation.attach(child.webContents));
+    mainWindow.win.on("closed", () => {
+        mainWindow = null;
+    });
+}
+
+app.on("second-instance", () => mainWindow?.show());
+
+app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+});
+
+app.on("before-quit", (e) => {
+    mainWindow?.markQuitting();
+    prefsStore.flush();
+    if (quitting) return;
+    quitting = true;
+    storage?.stop();
+    if (prefsStore.get().storage.clearSessionOnExit && protonSession) {
+        e.preventDefault();
+        void Promise.allSettled([protonSession.clearStorageData(), protonSession.clearCache()]).finally(() => app.quit());
+    }
+});
+
+// ------------------------------------------------------------------ actions
+
+async function handleAction(action: AppAction): Promise<void> {
+    const mw = mainWindow;
+    const prefs = prefsStore.get();
+    switch (action) {
+        case "reload":
+            mw?.reloadProton();
+            break;
+        case "go-home":
+            mw?.goHome();
+            break;
+        case "go-back":
+            if (mw?.proton.webContents.navigationHistory.canGoBack()) mw.proton.webContents.navigationHistory.goBack();
+            break;
+        case "open-settings":
+            mw?.setState({settingsOpen: true});
+            break;
+        case "close-settings":
+            mw?.setState({settingsOpen: false});
+            break;
+        case "toggle-sidebar":
+            prefsStore.update({layout: {sidebarCollapsed: !prefs.layout.sidebarCollapsed}});
+            break;
+        case "toggle-theme-mode": {
+            const active = currentTheme();
+            const target = active.mode === "dark" ? prefs.appearance.lightTheme : prefs.appearance.darkTheme;
+            prefsStore.update({appearance: {theme: target}});
+            break;
+        }
+        case "enter-safe-mode":
+        case "exit-safe-mode":
+            safeMode = action === "enter-safe-mode";
+            mw?.show();
+            await applyAppearance();
+            mw?.toast({
+                kind: "info",
+                message: safeMode ? "Safe mode: showing Proton's standard interface without Calyx styling." : "Calyx styling restored.",
+            });
+            break;
+        case "zoom-in":
+        case "zoom-out":
+        case "zoom-reset": {
+            const step = action === "zoom-in" ? 0.05 : action === "zoom-out" ? -0.05 : 0;
+            const next = action === "zoom-reset" ? 1 : Math.round((prefs.appearance.uiScale + step) * 100) / 100;
+            prefsStore.update({appearance: {uiScale: next}});
+            break;
+        }
+        case "choose-download-folder": {
+            if (!mw) break;
+            const folder = await chooseFolder(mw.win, prefs.downloads.folder);
+            if (folder) prefsStore.update({downloads: {mode: "folder", folder}});
+            break;
+        }
+        case "open-download-folder":
+            void shell.openPath(resolveDownloadFolder(prefs));
+            break;
+        case "open-data-folder":
+            void shell.openPath(dataDir);
+            break;
+        case "show-last-download":
+            if (lastDownload) revealFile(lastDownload);
+            break;
+        case "reset-app-data": {
+            if (!mw) break;
+            const r = await dialog.showMessageBox(mw.win, {
+                type: "warning",
+                buttons: ["Cancel", "Reset and restart"],
+                defaultId: 0,
+                cancelId: 0,
+                title: "Reset application data",
+                message: "Reset all Calyx data on this device?",
+                detail: "This signs you out of Proton in Calyx, clears all caches and site data, and restores default settings. Your mailbox on Proton's servers is not affected.",
+            });
+            if (r.response !== 1) break;
+            await Promise.allSettled([
+                protonSession.clearStorageData(),
+                protonSession.clearCache(),
+                session.defaultSession.clearStorageData(),
+                session.defaultSession.clearCache(),
+            ]);
+            prefsStore.reset();
+            try {
+                fs.writeFileSync(path.join(dataDir, "pending-cleanup.json"), "{}");
+            } catch {
+                /* ignore */
+            }
+            app.relaunch();
+            app.exit(0);
+            break;
+        }
+        case "quit":
+            app.quit();
+            break;
+    }
+}
+
+// ------------------------------------------------------------------ IPC
+
+const fromShell = (event: IpcMainInvokeEvent): boolean => {
+    const frameUrl = event.senderFrame?.url ?? "";
+    return !!mainWindow && event.sender === mainWindow.win.webContents && frameUrl.startsWith(`${UI_ORIGIN}/`);
+};
+
+function registerIpc(): void {
+    const handle = (channel: string, fn: (...args: unknown[]) => unknown) =>
+        ipcMain.handle(channel, async (event, ...args) => {
+            if (!fromShell(event)) throw new Error("forbidden");
+            return fn(...args);
+        });
+
+    handle("prefs:get", () => prefsStore.get());
+    handle("prefs:set", (patch) => prefsStore.update(patch));
+    handle("app:info", (): AppInfo => ({
+        name: APP_NAME,
+        version: app.getVersion(),
+        electron: process.versions.electron,
+        chrome: process.versions.chrome,
+        platform: process.platform,
+        arch: process.arch,
+        dataDir,
+        installDir: path.dirname(process.execPath),
+        portable: !!process.env["PORTABLE_EXECUTABLE_DIR"],
+        packaged: app.isPackaged,
+        safeMode,
+    }));
+    handle("app:action", (action) => {
+        if (typeof action !== "string" || !(APP_ACTIONS as readonly string[]).includes(action)) throw new Error("unknown action");
+        return handleAction(action as AppAction);
+    });
+    handle("storage:report", () => storage.report());
+    handle("storage:clear", async (kind) => {
+        if (typeof kind !== "string" || !(STORAGE_CLEAR_KINDS as readonly string[]).includes(kind)) throw new Error("unknown kind");
+        await storage.clear(kind as StorageClearKind);
+        if (mainWindow) mainWindow.setState({storageWarning: null});
+        return storage.report();
+    });
+    handle("diag:network", () => networkDiagnostics());
+    handle("badge:set", (count, dataUrl) => {
+        if (!mainWindow || typeof count !== "number") return;
+        const enabled = prefsStore.get().notifications.unreadBadge;
+        applyUnreadBadge(mainWindow.win, enabled ? Math.max(0, Math.floor(count)) : 0, typeof dataUrl === "string" ? dataUrl : null);
+    });
+    handle("app:open-link", (url) => {
+        // Only fixed documentation/source links from the About page.
+        if (typeof url === "string" && /^https:\/\/(github\.com|proton\.me)\//.test(url)) openExternalSafely(url);
+    });
+}

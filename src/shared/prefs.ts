@@ -1,0 +1,263 @@
+/**
+ * Application preferences: schema, defaults and sanitisation.
+ *
+ * Preferences contain no credentials, no mailbox data and no personal data.
+ * Every value read from disk or received over IPC is passed through
+ * `sanitizePrefs`, so a corrupted or hostile file can never inject arbitrary
+ * values (for example CSS) into the Proton page.
+ */
+
+import {DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME, isAccentValue, isThemeId, parseHex, type ThemeId} from "./themes.js";
+
+export type ThemeChoice = "system" | ThemeId;
+export type Density = "compact" | "comfortable" | "spacious";
+export type SelectionStyle = "tint" | "fill" | "outline";
+export type UnreadStyle = "bold" | "accent" | "tint";
+export type ReadStyle = "muted" | "plain";
+export type ReadingWidth = "full" | "comfortable" | "narrow";
+export type DownloadMode = "ask" | "folder";
+
+export interface Prefs {
+    version: 1;
+    appearance: {
+        theme: ThemeChoice;
+        lightTheme: ThemeId;
+        darkTheme: ThemeId;
+        /** null = theme default, "#rrggbb" = custom colour, "preset:<Name>" = curated accent. */
+        accent: string | null;
+        density: Density;
+        /** Interface zoom factor for the mailbox, 0.8–1.5. */
+        uiScale: number;
+        selectionStyle: SelectionStyle;
+        unreadStyle: UnreadStyle;
+        readStyle: ReadStyle;
+        /** Layout refinements beyond colour tokens. Turned off automatically if Proton's layout changes. */
+        refinements: boolean;
+        reduceMotion: boolean;
+    };
+    layout: {
+        sidebarCollapsed: boolean;
+        readingWidth: ReadingWidth;
+    };
+    notifications: {
+        /** Allow Proton's own desktop notifications (Notification API). */
+        enabled: boolean;
+        unreadBadge: boolean;
+    };
+    tray: {
+        enabled: boolean;
+        closeToTray: boolean;
+        startMinimized: boolean;
+    };
+    startup: {
+        launchAtLogin: boolean;
+    };
+    downloads: {
+        mode: DownloadMode;
+        /** Absolute folder used when mode === "folder". Empty = the OS Downloads folder. */
+        folder: string;
+    };
+    storage: {
+        /** Soft allowance for mutable application data, in MB. */
+        allowanceMB: number;
+        autoCleanup: boolean;
+        /** Whether a Proton message-content search index is expected/allowed on this device. */
+        allowSearchIndex: boolean;
+        /** Sign out (clear all site data) whenever the app quits. */
+        clearSessionOnExit: boolean;
+    };
+    privacy: {
+        /** Block Proton's diagnostic telemetry and crash-report endpoints. */
+        blockProtonTelemetry: boolean;
+        /** Block scripts/styles/fonts/frames/XHR to non-Proton hosts (remote images still follow Proton's settings). */
+        blockThirdPartyRequests: boolean;
+        spellcheck: boolean;
+        /** Hide Proton's AI assistant (Lumo) entry points and block its host. Calyx itself has no AI. */
+        hideProtonAi: boolean;
+    };
+    window: {
+        bounds: {x: number; y: number; width: number; height: number} | null;
+        maximized: boolean;
+        /** Linux only: use the native window frame instead of the integrated title bar (restart required). */
+        nativeFrame: boolean;
+    };
+}
+
+export const STORAGE_ALLOWANCE_PRESETS_MB = [100, 250, 500, 1024] as const;
+export const MIN_ALLOWANCE_MB = 50;
+export const MAX_ALLOWANCE_MB = 20480;
+
+export const defaultPrefs = (): Prefs => ({
+    version: 1,
+    appearance: {
+        theme: "system",
+        lightTheme: DEFAULT_LIGHT_THEME,
+        darkTheme: DEFAULT_DARK_THEME,
+        accent: null,
+        density: "comfortable",
+        uiScale: 1,
+        selectionStyle: "tint",
+        unreadStyle: "accent",
+        readStyle: "muted",
+        refinements: true,
+        reduceMotion: false,
+    },
+    layout: {
+        sidebarCollapsed: false,
+        readingWidth: "comfortable",
+    },
+    notifications: {
+        enabled: true,
+        unreadBadge: true,
+    },
+    tray: {
+        enabled: true,
+        closeToTray: false,
+        startMinimized: false,
+    },
+    startup: {
+        launchAtLogin: false,
+    },
+    downloads: {
+        mode: "ask",
+        folder: "",
+    },
+    storage: {
+        allowanceMB: 250,
+        autoCleanup: true,
+        allowSearchIndex: false,
+        clearSessionOnExit: false,
+    },
+    privacy: {
+        blockProtonTelemetry: true,
+        blockThirdPartyRequests: true,
+        spellcheck: true,
+        hideProtonAi: true,
+    },
+    window: {
+        bounds: null,
+        maximized: false,
+        nativeFrame: false,
+    },
+});
+
+type Plain = Record<string, unknown>;
+const isObj = (v: unknown): v is Plain => typeof v === "object" && v !== null && !Array.isArray(v);
+const bool = (v: unknown, d: boolean): boolean => (typeof v === "boolean" ? v : d);
+const oneOf = <T extends string>(v: unknown, allowed: readonly T[], d: T): T =>
+    typeof v === "string" && (allowed as readonly string[]).includes(v) ? (v as T) : d;
+const num = (v: unknown, d: number, min: number, max: number): number =>
+    typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d;
+const section = (v: unknown): Plain => (isObj(v) ? v : {});
+
+const sanitizeBounds = (v: unknown): Prefs["window"]["bounds"] => {
+    if (!isObj(v)) return null;
+    const {x, y, width, height} = v;
+    if ([x, y, width, height].every((n) => typeof n === "number" && Number.isFinite(n))) {
+        return {
+            x: Math.round(x as number),
+            y: Math.round(y as number),
+            width: Math.max(480, Math.round(width as number)),
+            height: Math.max(360, Math.round(height as number)),
+        };
+    }
+    return null;
+};
+
+const sanitizeFolder = (v: unknown): string => {
+    if (typeof v !== "string") return "";
+    const s = v.trim();
+    // Absolute paths only; no control characters.
+    if (!s || /[\u0000-\u001f]/.test(s) || s.length > 1024) return "";
+    if (!(/^[a-zA-Z]:[\\/]/.test(s) || s.startsWith("/"))) return "";
+    return s;
+};
+
+export const sanitizePrefs = (input: unknown): Prefs => {
+    const d = defaultPrefs();
+    const root = section(input);
+    const a = section(root["appearance"]);
+    const l = section(root["layout"]);
+    const n = section(root["notifications"]);
+    const t = section(root["tray"]);
+    const s = section(root["startup"]);
+    const dl = section(root["downloads"]);
+    const st = section(root["storage"]);
+    const p = section(root["privacy"]);
+    const w = section(root["window"]);
+
+    const theme: ThemeChoice = a["theme"] === "system" || isThemeId(a["theme"]) ? (a["theme"] as ThemeChoice) : d.appearance.theme;
+    const accent = isAccentValue(a["accent"]) ? (parseHex(a["accent"]) ? a["accent"].toLowerCase() : a["accent"]) : null;
+
+    return {
+        version: 1,
+        appearance: {
+            theme,
+            lightTheme: isThemeId(a["lightTheme"]) ? a["lightTheme"] : d.appearance.lightTheme,
+            darkTheme: isThemeId(a["darkTheme"]) ? a["darkTheme"] : d.appearance.darkTheme,
+            accent,
+            density: oneOf(a["density"], ["compact", "comfortable", "spacious"] as const, d.appearance.density),
+            uiScale: Math.round(num(a["uiScale"], d.appearance.uiScale, 0.8, 1.5) * 100) / 100,
+            selectionStyle: oneOf(a["selectionStyle"], ["tint", "fill", "outline"] as const, d.appearance.selectionStyle),
+            unreadStyle: oneOf(a["unreadStyle"], ["bold", "accent", "tint"] as const, d.appearance.unreadStyle),
+            readStyle: oneOf(a["readStyle"], ["muted", "plain"] as const, d.appearance.readStyle),
+            refinements: bool(a["refinements"], d.appearance.refinements),
+            reduceMotion: bool(a["reduceMotion"], d.appearance.reduceMotion),
+        },
+        layout: {
+            sidebarCollapsed: bool(l["sidebarCollapsed"], d.layout.sidebarCollapsed),
+            readingWidth: oneOf(l["readingWidth"], ["full", "comfortable", "narrow"] as const, d.layout.readingWidth),
+        },
+        notifications: {
+            enabled: bool(n["enabled"], d.notifications.enabled),
+            unreadBadge: bool(n["unreadBadge"], d.notifications.unreadBadge),
+        },
+        tray: {
+            enabled: bool(t["enabled"], d.tray.enabled),
+            closeToTray: bool(t["closeToTray"], d.tray.closeToTray),
+            startMinimized: bool(t["startMinimized"], d.tray.startMinimized),
+        },
+        startup: {
+            launchAtLogin: bool(s["launchAtLogin"], d.startup.launchAtLogin),
+        },
+        downloads: {
+            mode: oneOf(dl["mode"], ["ask", "folder"] as const, d.downloads.mode),
+            folder: sanitizeFolder(dl["folder"]),
+        },
+        storage: {
+            allowanceMB: Math.round(num(st["allowanceMB"], d.storage.allowanceMB, MIN_ALLOWANCE_MB, MAX_ALLOWANCE_MB)),
+            autoCleanup: bool(st["autoCleanup"], d.storage.autoCleanup),
+            allowSearchIndex: bool(st["allowSearchIndex"], d.storage.allowSearchIndex),
+            clearSessionOnExit: bool(st["clearSessionOnExit"], d.storage.clearSessionOnExit),
+        },
+        privacy: {
+            blockProtonTelemetry: bool(p["blockProtonTelemetry"], d.privacy.blockProtonTelemetry),
+            blockThirdPartyRequests: bool(p["blockThirdPartyRequests"], d.privacy.blockThirdPartyRequests),
+            spellcheck: bool(p["spellcheck"], d.privacy.spellcheck),
+            hideProtonAi: bool(p["hideProtonAi"], d.privacy.hideProtonAi),
+        },
+        window: {
+            bounds: sanitizeBounds(w["bounds"]),
+            maximized: bool(w["maximized"], d.window.maximized),
+            nativeFrame: bool(w["nativeFrame"], d.window.nativeFrame),
+        },
+    };
+};
+
+/** Deep-merge a partial patch (from the settings UI) onto current prefs, then sanitise. */
+export const mergePrefs = (current: Prefs, patch: unknown): Prefs => {
+    const merge = (base: unknown, over: unknown): unknown => {
+        if (!isObj(base) || !isObj(over)) return over === undefined ? base : over;
+        const out: Plain = {...base};
+        for (const [k, v] of Object.entries(over)) {
+            if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+            out[k] = merge(base[k], v);
+        }
+        return out;
+    };
+    return sanitizePrefs(merge(current, patch));
+};
+
+/** HTTP cache budget derived from the allowance (MB). Kept well under the allowance. */
+export const httpCacheBudgetMB = (allowanceMB: number): number =>
+    Math.round(Math.min(256, Math.max(16, allowanceMB * 0.35)));

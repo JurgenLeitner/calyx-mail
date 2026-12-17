@@ -1,0 +1,83 @@
+# Security and confidentiality
+
+Calyx is used for confidential and potentially privileged correspondence.
+Its security model is deliberately simple: **Proton's own web client does all
+security-sensitive work, unchanged; Calyx adds presentation only.**
+
+## Guarantees
+
+| Area | What Calyx does |
+|---|---|
+| Authentication, 2FA, encryption | Proton's web client handles them unchanged (SRP login, TOTP/FIDO2 as supported by Chromium, OpenPGP in-page). Calyx never sees passwords, keys or plaintext. |
+| Mail content | Never read, stored, logged or transmitted by Calyx. Message bodies are rendered by Proton in sandboxed iframes; Calyx CSS never targets them. |
+| Destinations | The Proton view may contact Proton hosts only (`*.proton.me`, `*.protonmail.com/.ch`, `pm.me`). Third-party scripts, styles, fonts, frames, XHR and sockets are blocked. Remote images in e-mails load only when Proton's own remote-content setting allows them. |
+| Telemetry | None in Calyx. Proton's diagnostic endpoints (`/api/data/v1/stats`, `/api/data/v1/metrics`, `/api/core/v4/reports/sentry`, CSP reports, `reports.proton.me`) are blocked by default. User-initiated Proton bug reports still work. |
+| AI | None in Calyx. Proton's AI assistant (Lumo) entry points are hidden and `lumo.proton.me` is blocked by default (toggle in Privacy & security). |
+| Crash reports | No crash reporter is started. Any local Chromium crash dumps are deleted at every start. |
+| Logs | Warn-level only, 2 × 256 KB, sanitised (no URLs with paths, no addresses, no tokens, no titles, no content). |
+| Repository | Profiles, cookies, preferences, `.eml/.mbox/.har` are git-ignored; tests use throw-away synthetic profiles and only Proton's public sign-in page. |
+
+## Electron hardening
+
+* `app.enableSandbox()`; every renderer is sandboxed with `contextIsolation: true`,
+  `nodeIntegration: false`, `webSecurity: true`, `allowRunningInsecureContent: false`.
+* **No preload in the Proton page.** The only preload is for the local shell
+  page and exposes two functions (`invoke`, `on`) restricted to an allow-list of
+  channels. The main process additionally verifies that every IPC call comes
+  from the main window's top frame at `calyx://app`, validates every argument
+  and sanitises preference patches (prototype-pollution safe, enum/range checked;
+  colours must match `#rrggbb` so no CSS can be injected through preferences).
+* Shell UI is served from the app bundle over a privileged `calyx://` scheme
+  with a strict CSP (`default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none' …`)
+  and its session cannot reach the network at all.
+* Navigation: the Proton view may navigate only to `mail.proton.me`,
+  `account.proton.me`, `verify.proton.me`. Everything else (links in e-mails,
+  other Proton products) opens in the default browser, and only for `https:`,
+  `http:` or `mailto:`. `<webview>` is forbidden. Pop-ups are allowed only for
+  Proton's own `blob:`/`about:blank` previews and are hardened identically.
+* Permissions: notifications (if enabled), sanitized clipboard write and
+  fullscreen only. Camera, microphone, geolocation, MIDI, USB/HID/serial,
+  screen capture and external-protocol launching are denied.
+* User-Agent is a plain Chrome UA (no `Electron/…` or app token) to avoid a
+  unique fingerprint.
+* DevTools are disabled in packaged builds unless started with `--calyx-devtools`.
+  A packaged build exits if started with remote-debugging or inspector switches
+  without that flag.
+* **Electron fuses** (set at package time): `RunAsNode` off,
+  `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off,
+  `EnableEmbeddedAsarIntegrityValidation` on, `OnlyLoadAppFromAsar` on,
+  **`EnableCookieEncryption` on** (cookies encrypted with DPAPI on Windows and the
+  Secret Service / KWallet keyring on Linux), `GrantFileProtocolExtraPrivileges` off.
+* No `executeJavaScript` in the Proton main world. Two read-only probes run in
+  isolated worlds: one checks for the presence of layout class names, one counts
+  IndexedDB databases named `ES:*:DB` (Proton search index). Neither reads content.
+
+## Session data protection
+
+Proton's session lives in the `persist:proton` partition (cookies + local
+storage) inside the application data folder, protected by the OS user account
+and cookie encryption. Options:
+
+* **Sign out when Calyx quits** clears the Proton session on every exit.
+* **Reset application data** removes everything and restarts.
+
+On Linux without a running keyring, Chromium falls back to a static key for
+cookie encryption; install/enable `gnome-keyring` or KWallet (Omarchy ships
+`gnome-keyring`) for real protection.
+
+## What Calyx does *not* protect against
+
+* Malware running as your user account (it could read any app's data).
+* A compromised Proton web client (Calyx trusts Proton's code, as the browser does).
+* Unsigned binaries: Calyx builds are not code-signed; verify SHA-256 sums
+  from the release notes.
+
+## Reviewing upstream security updates
+
+See DEVELOPMENT.md → *Maintenance*. In short: update Electron promptly when a
+Chromium security release ships; Proton's web client updates itself.
+
+## Reporting
+
+This is a private project; record issues in PROJECT_STATUS.md or private repository issues.
+Never paste mailbox content, credentials or session data into issues or logs.

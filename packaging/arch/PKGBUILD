@@ -1,0 +1,30 @@
+# Maintainer: Calyx (private)
+# Repackages the prebuilt release tarball as a native Arch package.
+# Usage: place calyx-${pkgver}.tar.gz (from the GitHub release) next to this file, then: makepkg -si
+pkgname=calyx-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Lightweight, privacy-first desktop interface for Proton Mail"
+arch=('x86_64')
+license=('GPL-3.0-or-later')
+depends=('gtk3' 'nss' 'alsa-lib' 'libsecret' 'libnotify' 'libxss')
+optdepends=('gnome-keyring: encrypted session storage'
+            'xdg-desktop-portal: native file dialogs on Wayland')
+provides=('calyx')
+conflicts=('calyx')
+source=("Calyx-${pkgver}-x64.tar.gz" "calyx.desktop" "calyx.png")
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+options=('!strip')
+
+package() {
+  install -dm755 "${pkgdir}/opt/calyx"
+  # The tarball's top-level folder name varies with electron-builder versions; locate the binary.
+  local appdir
+  appdir="$(dirname "$(find "${srcdir}" -maxdepth 3 -type f -name calyx -perm -u+x | head -n1)")"
+  cp -a "${appdir}"/. "${pkgdir}/opt/calyx/"
+  chmod 4755 "${pkgdir}/opt/calyx/chrome-sandbox" 2>/dev/null || true
+  install -dm755 "${pkgdir}/usr/bin"
+  ln -s /opt/calyx/calyx "${pkgdir}/usr/bin/calyx"
+  install -Dm644 calyx.desktop "${pkgdir}/usr/share/applications/calyx.desktop"
+  install -Dm644 calyx.png "${pkgdir}/usr/share/icons/hicolor/512x512/apps/calyx.png"
+}

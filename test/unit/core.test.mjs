@@ -1,0 +1,153 @@
+// Unit tests for pure logic (run against the compiled output in dist/).
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {test} from "node:test";
+
+const require = createRequire(import.meta.url);
+const dist = path.resolve(import.meta.dirname, "..", "..", "dist");
+const prefs = require(path.join(dist, "shared", "prefs.js"));
+const themes = require(path.join(dist, "shared", "themes.js"));
+const css = require(path.join(dist, "shared", "proton-css.js"));
+const title = require(path.join(dist, "shared", "title.js"));
+const network = require(path.join(dist, "main", "network.js"));
+const storage = require(path.join(dist, "main", "storage.js"));
+const logger = require(path.join(dist, "main", "logger.js"));
+const ipc = require(path.join(dist, "shared", "ipc.js"));
+
+test("prefs: defaults survive sanitising garbage", () => {
+    const d = prefs.defaultPrefs();
+    assert.deepEqual(prefs.sanitizePrefs(null), d);
+    assert.deepEqual(prefs.sanitizePrefs({appearance: "x", storage: [1, 2]}), d);
+});
+
+test("prefs: rejects hostile values (CSS injection, bad paths, prototype pollution)", () => {
+    const p = prefs.sanitizePrefs({
+        appearance: {accent: "red; } body { display:none", uiScale: 99, theme: "evil", density: "huge"},
+        downloads: {folder: "relative/path", mode: "folder"},
+        storage: {allowanceMB: 1},
+    });
+    assert.equal(p.appearance.accent, null);
+    assert.equal(p.appearance.uiScale, 1.5);
+    assert.equal(p.appearance.theme, "system");
+    assert.equal(p.appearance.density, "comfortable");
+    assert.equal(p.downloads.folder, "");
+    assert.equal(p.storage.allowanceMB, prefs.MIN_ALLOWANCE_MB);
+    const merged = prefs.mergePrefs(prefs.defaultPrefs(), JSON.parse('{"__proto__": {"polluted": true}, "appearance": {"accent": "#AABBCC"}}'));
+    assert.equal({}.polluted, undefined);
+    assert.equal(merged.appearance.accent, "#aabbcc");
+    assert.equal(prefs.mergePrefs(prefs.defaultPrefs(), {appearance: {accent: "preset:Teal"}}).appearance.accent, "preset:Teal");
+    assert.equal(prefs.mergePrefs(prefs.defaultPrefs(), {appearance: {accent: "preset:Nope"}}).appearance.accent, null);
+});
+
+test("prefs: storage allowance presets and cache budget", () => {
+    assert.deepEqual([...prefs.STORAGE_ALLOWANCE_PRESETS_MB], [100, 250, 500, 1024]);
+    assert.equal(prefs.httpCacheBudgetMB(100), 35);
+    assert.equal(prefs.httpCacheBudgetMB(50), 18);
+    assert.equal(prefs.httpCacheBudgetMB(20480), 256);
+});
+
+test("themes: every theme meets WCAG AA for body text and AA-large for accent", () => {
+    for (const id of themes.THEME_IDS) {
+        const t = themes.THEMES[id].tokens;
+        for (const surface of [t.reader, t.list, t.sidebar, t.listUnread]) {
+            assert.ok(themes.contrastRatio(t.text, surface) >= 7, `${id}: text on ${surface}`);
+            assert.ok(themes.contrastRatio(t.textWeak, surface) >= 4.5, `${id}: weak text on ${surface}`);
+        }
+        assert.ok(themes.contrastRatio(t.accent, t.accentText) >= 4.5, `${id}: accent text`);
+        assert.ok(themes.contrastRatio(t.accent, t.reader) >= 3, `${id}: accent on reader`);
+    }
+});
+
+test("themes: accent presets readable in both modes", () => {
+    for (const p of themes.ACCENT_PRESETS.filter((x) => x.light)) {
+        assert.ok(themes.contrastRatio(p.light, "#ffffff") >= 3, `${p.name} light`);
+        assert.ok(themes.contrastRatio(p.dark, "#1d2023") >= 3, `${p.name} dark`);
+    }
+});
+
+test("proton css: token layer sets only custom properties, never content", () => {
+    const p = prefs.defaultPrefs();
+    for (const id of themes.THEME_IDS) {
+        const out = css.buildTokenCss(p, {id, mode: themes.THEMES[id].mode});
+        assert.match(out, /--optional-email-item-selected-background-color/);
+        assert.doesNotMatch(out, /content\s*:/);
+        assert.doesNotMatch(out, /url\(/);
+        assert.doesNotMatch(out, /iframe/);
+    }
+});
+
+test("proton css: base layer hides Proton AI entry points only when asked", () => {
+    const p = prefs.defaultPrefs();
+    assert.match(css.buildBaseCss(p), /lumo-troubleshoot-launcher/);
+    p.privacy.hideProtonAi = false;
+    assert.doesNotMatch(css.buildBaseCss(p), /lumo/);
+});
+
+test("proton css: refinements never target message bodies or load resources", () => {
+    const refinements = fs.readFileSync(path.resolve(import.meta.dirname, "..", "..", "resources", "proton", "refinements.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(refinements, /iframe|url\(|@import|content\s*:/i);
+});
+
+test("title parsing never exposes addresses", () => {
+    assert.deepEqual(title.parseProtonTitle("(3) Inbox | someone@proton.me | Proton Mail"), {view: "Inbox", unread: 3});
+    assert.deepEqual(title.parseProtonTitle("Archive | someone@proton.me | Proton Mail"), {view: "Archive", unread: 0});
+    assert.equal(title.parseProtonTitle("someone@proton.me").view, "");
+    assert.equal(title.parseProtonTitle("Proton Mail").view, "");
+});
+
+test("network policy", () => {
+    const on = {blockTelemetry: true, blockThirdParty: true};
+    const d = (url, type = "xhr", pol = on) => network.decideRequest(url, type, pol);
+    assert.equal(d("https://mail.proton.me/api/mail/v4/messages").cancel, false);
+    assert.equal(d("https://account.proton.me/api/auth/v4").cancel, false);
+    assert.equal(d("wss://mail.proton.me/api/events").cancel, false);
+    assert.equal(d("http://mail.proton.me/").cancel, true);
+    assert.equal(d("https://mail.proton.me/api/data/v1/stats").reason, "telemetry");
+    assert.equal(d("https://mail.proton.me/api/data/v1/metrics").reason, "telemetry");
+    assert.equal(d("https://mail.proton.me/api/core/v4/reports/sentry/x").reason, "telemetry");
+    assert.equal(d("https://reports.proton.me/reports/csp").reason, "telemetry");
+    assert.equal(d("https://mail.proton.me/api/core/v4/reports/bug").cancel, false);
+    assert.equal(d("https://mail.proton.me/api/data/v1/stats", "xhr", {blockTelemetry: false, blockThirdParty: true}).cancel, false);
+    assert.equal(d("https://cdn.example.com/x.js", "script").reason, "third-party");
+    assert.equal(d("https://fonts.example.com/f.woff2", "font").reason, "third-party");
+    assert.equal(d("https://img.example.com/a.png", "image").cancel, false);
+    assert.equal(d("http://img.example.com/a.png", "image").cancel, false);
+    assert.equal(d("https://evil.example/collect", "xhr").cancel, true);
+    assert.equal(d("https://evil.protonmail.com.example/x", "xhr").cancel, true);
+    assert.equal(d("blob:https://mail.proton.me/abc", "other").cancel, false);
+});
+
+test("user agent purification", () => {
+    const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) calyx-mail/1.0.0 Chrome/140.0.0.0 Electron/45.8.1 Safari/537.36";
+    const out = network.purifyUserAgent(ua);
+    assert.doesNotMatch(out, /Electron|calyx/i);
+    assert.match(out, /Chrome\/140/);
+});
+
+test("storage classification", () => {
+    const c = (p) => storage.classify(p.split("/"));
+    assert.equal(c("Partitions/proton/Cache/Cache_Data/f_000001"), "httpCache");
+    assert.equal(c("Partitions/proton/Code Cache/js/index"), "codeCache");
+    assert.equal(c("Partitions/proton/GPUCache/data_1"), "gpuCache");
+    assert.equal(c("Partitions/proton/IndexedDB/https_mail.proton.me_0.indexeddb.leveldb/000003.log"), "siteDataIndexedDb");
+    assert.equal(c("Partitions/proton/Local Storage/leveldb/000003.log"), "siteDataLocalStorage");
+    assert.equal(c("Partitions/proton/Network/Cookies"), "siteDataCookies");
+    assert.equal(c("Partitions/proton/Service Worker/Database/000001.log"), "serviceWorker");
+    assert.equal(c("Crashpad/reports/x.dmp"), "crashReports");
+    assert.equal(c("logs/calyx.log"), "logs");
+    assert.equal(c("preferences.json"), "preferences");
+});
+
+test("logger sanitises URLs, addresses and tokens", () => {
+    const s = logger.sanitize("failed https://mail.proton.me/u/0/inbox/abc?x=1 for someone@proton.me token AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 C:\\Users\\Alice\\AppData");
+    assert.doesNotMatch(s, /inbox|someone@|AbCdEfGh|Alice/);
+    assert.match(s, /https:\/\/mail\.proton\.me\/…/);
+});
+
+test("preload allow-list matches the shared IPC contract", () => {
+    const preload = fs.readFileSync(path.join(dist, "preload", "shell.js"), "utf8");
+    for (const ch of ipc.INVOKE_CHANNELS) assert.ok(preload.includes(`"${ch}"`), `preload missing ${ch}`);
+    for (const ch of ipc.EVENT_CHANNELS) assert.ok(preload.includes(`"${ch}"`), `preload missing ${ch}`);
+});

@@ -1,0 +1,120 @@
+# Architecture
+
+## 1. Assessment (Milestone 0, 2026-12-17)
+
+Three approaches were evaluated against the project's priorities
+(security → Proton compatibility → minimal storage → visual quality →
+simplicity → maintainability → performance).
+
+### Findings that drove the decision
+
+* **ElectronMail (v5.3.11, Electron 44)** does not load Proton's live site. Its
+  build clones Proton's WebClients monorepo at a pinned tag, applies patches,
+  and compiles several Proton apps locally (multi-GB checkout, hours per
+  build). Its core value — a local encrypted database of the whole mailbox,
+  full-text indexing, export, offline view — is exactly what this project must
+  disable. After removing it, ElectronMail would be a very large Angular
+  codebase whose remaining job is to show a pinned, lagging copy of Proton.
+* **Proton WebClients** exposes a documented theming surface:
+  `@proton/styles` defines semantic custom properties
+  (`--background-norm`, `--text-weak`, `--interaction-norm` …) and an
+  "optional" layer (`--optional-sidebar-background-color`,
+  `--optional-email-item-unread-background-color`, `--optional-toolbar-*`,
+  `--optional-navigation-current-item-*` …). Proton's own themes are nothing
+  more than values for these variables. This is a stable, intended restyling
+  hook that requires no code changes.
+* **Proton's CSP** (`font-src 'self'`, strict `script-src`) means anything
+  injected into the page must be CSS using Proton's own assets — which is also
+  the safest possible integration.
+* **Proton's official desktop app** (`applications/inbox-desktop`) is itself a
+  thin Electron wrapper around the live web app, confirming this is a
+  supported, durable model.
+
+### Comparison
+
+| Criterion | A — Modified ElectronMail | **B — Hardened wrapper + presentation layer** | C — Modified Proton web client |
+|---|---|---|---|
+| Proton compatibility | Lags: pinned WebClients tags, patch rebasing | **Always current** — loads Proton's live app | Lags; every Proton release must be rebuilt |
+| Security | Large attack surface (local DB, IPC-rich preload in Proton page) | **Proton code unchanged; no code injected; sandboxed** | Self-built crypto/auth bundle; supply-chain risk |
+| UI customisation | Full (own Angular shell) but Proton UI only via patches | **High** via Proton's theming tokens + scoped CSS; own shell UI | Total |
+| Local disk | Heavy unless DB removed | **Minimal** (cache + session only) | Minimal |
+| Performance | Heavier (DB, extra processes) | **Native web-app speed** | Same as B |
+| Development complexity | Very high | **Low** | Very high (monorepo build, Yarn, patches) |
+| Incorporating Proton updates | Manual, slow | **Automatic** | Manual, slow |
+| Long-term maintenance | High | **Low** — Electron updates + CSS hooks | High |
+| Auth/API incompatibility risk | Medium–high | **Lowest** (Proton runs its own client) | Medium |
+
+**Selected: Option B.** It meets every mandatory requirement with the least
+code, keeps Proton authoritative for auth, crypto, search and mail handling,
+and inherits Proton's updates automatically. Its only real risk — Proton
+renaming CSS classes — is contained by building the restyle on Proton's
+theming variables, isolating class-based refinements in a separate layer,
+probing for those classes at runtime and falling back automatically, and
+offering a one-click safe mode.
+
+ElectronMail remains available on the `reference/electronmail` branch as an
+upstream reference (unmodified, licence intact).
+
+## 2. Runtime architecture
+
+```
+┌──────────────────────────── BrowserWindow (frameless, native window controls overlay) ──┐
+│  Shell page  calyx://app/renderer/index.html   (trusted, local, strict CSP)            │
+│  ┌─────────────────────────────────────────────────────────────────────────────────┐   │
+│  │ Title bar: brand · current folder · unread · status chips · reload · theme · ⚙ │   │
+│  └─────────────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ WebContentsView  partition "persist:proton"  (sandboxed, no preload) ──────────┐   │
+│  │   https://mail.proton.me  — official Proton web app, unmodified code            │   │
+│  │   + insertCSS: tokens layer · base layer · layout layer · refinements layer     │   │
+│  └─────────────────────────────────────────────────────────────────────────────────┘   │
+│  Settings / offline / crash screens are drawn by the shell; the Proton view is hidden │
+│  while they are shown (it is never unloaded, so the session stays warm).               │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+          ▲ IPC (invoke-only, allow-listed, sender-checked)          ▲ webRequest policy
+          │                                                          │ permission policy
+┌─────────┴──────────────────────────── Main process ───────────────┴──────────────────────┐
+│ index.ts        bootstrap, identity, switches, IPC, actions                               │
+│ window.ts       window/view composition, title parsing, shortcuts, status                 │
+│ presentation.ts inject/remove CSS, layout probe & automatic fallback, safe mode           │
+│ security.ts     calyx:// protocol, navigation/window-open guards, permissions             │
+│ network.ts      request policy (Proton-only, telemetry/AI blocking), UA purification      │
+│ storage.ts      measurement, cleanup, allowance enforcement, crash-dump removal           │
+│ desktop.ts      tray, unread badge, downloads, launch at login                            │
+│ prefs-store.ts  sanitised JSON preferences (atomic writes)                                │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
+          shared/: themes.ts (design tokens) · proton-css.ts (CSS generation) · prefs.ts · ipc.ts
+```
+
+### Presentation layers injected into Proton
+
+| Layer | Source | Purpose | Fragility |
+|---|---|---|---|
+| Tokens | `shared/proton-css.ts` `buildTokenCss` | Colours, accent scale, list states, surfaces — via Proton's own variables | Very low |
+| Base | `buildBaseCss` | Sign-in background, hide Proton AI entry points (optional) | Low |
+| Layout | `buildLayoutCss` | Collapsible folder sidebar | Low |
+| Refinements | `resources/proton/refinements.css` | Density, nav shape, unread/selected markers, reading width, radii | Medium — auto-disabled if anchors vanish |
+
+Safe mode removes all layers. The layout probe runs in an isolated world and
+only checks for the presence of a few class names; it never reads content.
+
+### Why no preload in the Proton page
+
+Everything Calyx needs from the page is available without code in it: the
+unread count and folder name come from `page-title-updated`, notifications are
+Proton's own Web Notifications, downloads arrive through `will-download`.
+Keeping the Proton renderer free of any Calyx code removes an entire class of
+risks (prototype tampering, IPC exposure to mail HTML) and means Proton's
+security model is exactly the one Proton ships.
+
+## 3. Design decisions log
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-12-17 | Option B (wrapper + CSS presentation layer) | See §1 |
+| 2026-12-17 | No preload / no injected JS in Proton page | Security, Proton fidelity |
+| 2026-12-17 | Single persistent partition `persist:proton` | Proton's own multi-account switcher handles accounts |
+| 2026-12-17 | Proton AI (Lumo) hidden and blocked by default (toggle) | "No AI" requirement; Proton's AI is opt-in for the user |
+| 2026-12-17 | Proton diagnostic telemetry blocked by default (toggle) | "No telemetry" requirement |
+| 2026-12-17 | GPU shader disk cache disabled | Saves ~10 MB with negligible cost |
+| 2026-12-17 | Linux spell-check opt-in | Chromium fetches dictionaries from Google on Linux |
+| 2026-12-17 | GPL-3.0-or-later | Compatible with ElectronMail and Proton WebClients licences |

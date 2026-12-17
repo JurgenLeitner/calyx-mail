@@ -1,0 +1,629 @@
+/** Settings panel (rendered inside the shell; the Proton view is hidden meanwhile). */
+
+import type {AppInfo, NetworkDiagnostics, StorageReport} from "../shared/ipc.js";
+import {STORAGE_ALLOWANCE_PRESETS_MB, type Prefs} from "../shared/prefs.js";
+import {ACCENT_PRESETS, THEMES, THEME_IDS, type ThemeId} from "../shared/themes.js";
+import {action, formatBytes, h, invoke} from "./dom.js";
+import {setIcon, type IconName} from "./icons.js";
+
+type SectionId = "appearance" | "mailbox" | "notifications" | "window" | "downloads" | "storage" | "privacy" | "about";
+
+const SECTIONS: Array<{id: SectionId; label: string; icon: IconName}> = [
+    {id: "appearance", label: "Appearance", icon: "palette"},
+    {id: "mailbox", label: "Mailbox layout", icon: "layout"},
+    {id: "notifications", label: "Notifications", icon: "bell"},
+    {id: "window", label: "Window & startup", icon: "window"},
+    {id: "downloads", label: "Downloads", icon: "download"},
+    {id: "storage", label: "Storage", icon: "database"},
+    {id: "privacy", label: "Privacy & security", icon: "shield"},
+    {id: "about", label: "About", icon: "info"},
+];
+
+type DeepPartial<T> = {[K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K]};
+
+const icon = (name: IconName): HTMLElement => {
+    const s = h("span");
+    setIcon(s, name);
+    return (s.firstElementChild as HTMLElement) ?? s;
+};
+
+export class SettingsPanel {
+    private prefs!: Prefs;
+    private info!: AppInfo;
+    private section: SectionId = "appearance";
+    private systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    private storageReport: StorageReport | null = null;
+    private storageBusy = false;
+
+    constructor(
+        private readonly nav: HTMLElement,
+        private readonly body: HTMLElement,
+    ) {
+        window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+            this.systemDark = e.matches;
+        });
+    }
+
+    async open(section?: SectionId): Promise<void> {
+        [this.prefs, this.info] = await Promise.all([invoke<Prefs>("prefs:get"), invoke<AppInfo>("app:info")]);
+        if (section) this.section = section;
+        this.renderNav();
+        this.renderPage();
+        this.body.focus();
+    }
+
+    showSection(section: SectionId): void {
+        this.section = section;
+        this.renderNav();
+        this.renderPage();
+    }
+
+    private async set(patch: DeepPartial<Prefs>): Promise<void> {
+        this.prefs = await invoke<Prefs>("prefs:set", patch);
+        this.renderPage(true);
+    }
+
+    // ------------------------------------------------------------------ chrome
+
+    private renderNav(): void {
+        this.nav.replaceChildren(
+            h("h2", null, "Settings"),
+            ...SECTIONS.map((s) =>
+                h(
+                    "button",
+                    {
+                        class: "nav-item",
+                        "aria-current": s.id === this.section ? "page" : undefined,
+                        on: {click: () => this.showSection(s.id)},
+                    },
+                    icon(s.icon),
+                    h("span", null, s.label),
+                ),
+            ),
+            h("div", {class: "nav-spacer"}),
+            h("button", {class: "btn nav-close", on: {click: () => void action("close-settings")}}, icon("close"), h("span", null, "Back to mail")),
+        );
+    }
+
+    private renderPage(preserve = false): void {
+        const scroll = this.body.scrollTop;
+        const focusedKey = (document.activeElement as HTMLElement | null)?.dataset?.["key"];
+        const page = h("div", {class: "settings-page"});
+        if (preserve) page.style.animation = "none";
+        const builders: Record<SectionId, () => Node[]> = {
+            appearance: () => this.appearance(),
+            mailbox: () => this.mailbox(),
+            notifications: () => this.notifications(),
+            window: () => this.windowPage(),
+            downloads: () => this.downloads(),
+            storage: () => this.storage(),
+            privacy: () => this.privacy(),
+            about: () => this.about(),
+        };
+        page.append(...builders[this.section]());
+        this.body.replaceChildren(page);
+        if (preserve) {
+            this.body.scrollTop = scroll;
+            if (focusedKey) (this.body.querySelector(`[data-key="${CSS.escape(focusedKey)}"]`) as HTMLElement | null)?.focus();
+        } else {
+            this.body.scrollTop = 0;
+        }
+    }
+
+    // ------------------------------------------------------------------ primitives
+
+    private header(title: string, lede: string): Node[] {
+        return [h("h1", {class: "page-title"}, title), h("p", {class: "page-lede"}, lede)];
+    }
+
+    private group(title: string | null, ...rows: Node[]): HTMLElement {
+        return h("section", {class: "group"}, title ? h("h3", {class: "group-title"}, title) : null, h("div", {class: "card"}, ...rows));
+    }
+
+    private row(label: string, desc: string | null, control: Node | null, extraClass = ""): HTMLElement {
+        return h(
+            "div",
+            {class: `row ${extraClass}`.trim()},
+            h("div", {class: "row-text"}, h("div", {class: "row-label"}, label), desc ? h("div", {class: "row-desc"}, desc) : null),
+            control ? h("div", {class: "row-control"}, control) : null,
+        );
+    }
+
+    private toggle(key: string, checked: boolean, onChange: (v: boolean) => void, disabled = false): HTMLElement {
+        const input = h("input", {type: "checkbox", role: "switch", "data-key": key, checked, disabled}) as HTMLInputElement;
+        input.addEventListener("change", () => onChange(input.checked));
+        return h("label", {class: "switch"}, input, h("span"));
+    }
+
+    private segmented<T extends string>(key: string, options: Array<[T, string]>, current: T, onChange: (v: T) => void): HTMLElement {
+        return h(
+            "div",
+            {class: "segmented", role: "radiogroup"},
+            ...options.map(([value, label]) =>
+                h(
+                    "button",
+                    {
+                        role: "radio",
+                        "aria-checked": String(value === current),
+                        "data-key": `${key}:${value}`,
+                        on: {click: () => value !== current && onChange(value)},
+                    },
+                    label,
+                ),
+            ),
+        );
+    }
+
+    private note(text: string, warn = false): HTMLElement {
+        return h("div", {class: `note ${warn ? "warn" : ""}`}, icon(warn ? "warning" : "info"), h("div", null, text));
+    }
+
+    // ------------------------------------------------------------------ pages
+
+    private activeMode(): "light" | "dark" {
+        const t = this.prefs.appearance.theme;
+        if (t === "system") return this.systemDark ? "dark" : "light";
+        return THEMES[t].mode;
+    }
+
+    private themeCard(id: ThemeId, selected: boolean, onPick: () => void): HTMLElement {
+        const t = THEMES[id].tokens;
+        const mini = h(
+            "div",
+            {
+                class: "mini",
+                style: {
+                    "--m-chrome": t.chrome,
+                    "--m-sidebar": t.sidebar,
+                    "--m-list": t.list,
+                    "--m-unread": t.listUnread,
+                    "--m-reader": t.reader,
+                    "--m-text": t.text,
+                    "--m-border": t.borderWeak,
+                    "--m-accent": t.accent,
+                },
+            },
+            h("div", {class: "mini-side"}, h("i"), h("i"), h("i"), h("i")),
+            h(
+                "div",
+                {class: "mini-list"},
+                h("div", {class: "mini-item sel"}, h("i"), h("i")),
+                h("div", {class: "mini-item unread"}, h("i"), h("i")),
+                h("div", {class: "mini-item"}, h("i"), h("i")),
+            ),
+            h("div", {class: "mini-read"}, h("i"), h("i"), h("i"), h("i", {style: {width: "70%"}})),
+        );
+        return h(
+            "button",
+            {class: "theme-card", role: "radio", "aria-checked": String(selected), "data-key": `theme:${id}`, on: {click: onPick}},
+            mini,
+            h("div", {class: "tc-meta"}, h("div", {class: "tc-name"}, THEMES[id].name), h("div", {class: "tc-desc"}, THEMES[id].mode === "dark" ? "Dark" : "Light")),
+        );
+    }
+
+    private appearance(): Node[] {
+        const a = this.prefs.appearance;
+        const mode: "system" | "light" | "dark" = a.theme === "system" ? "system" : THEMES[a.theme].mode;
+        const lights = THEME_IDS.filter((id) => THEMES[id].mode === "light");
+        const darks = THEME_IDS.filter((id) => THEMES[id].mode === "dark");
+
+        const pickTheme = (id: ThemeId) => {
+            const isDark = THEMES[id].mode === "dark";
+            const patch: DeepPartial<Prefs["appearance"]> = isDark ? {darkTheme: id} : {lightTheme: id};
+            if (a.theme !== "system") patch.theme = id;
+            void this.set({appearance: patch});
+        };
+
+        const activeMode = this.activeMode();
+        const swatches = h(
+            "div",
+            {class: "swatches", role: "radiogroup", "aria-label": "Accent colour"},
+            ...ACCENT_PRESETS.map((p) => {
+                const value = p.light ? `preset:${p.name}` : null;
+                const checked = a.accent === value;
+                return h("button", {
+                    class: `swatch ${p.light ? "" : "default"}`,
+                    role: "radio",
+                    title: p.name,
+                    "aria-label": p.name,
+                    "aria-checked": String(checked),
+                    "data-key": `accent:${p.name}`,
+                    style: p.light ? {background: activeMode === "dark" ? p.dark : p.light} : {},
+                    on: {click: () => void this.set({appearance: {accent: value}})},
+                });
+            }),
+        );
+        const custom = h("input", {
+            type: "color",
+            class: "color-input",
+            title: "Custom accent colour",
+            "aria-label": "Custom accent colour",
+            "data-key": "accent:custom",
+            value: a.accent && a.accent.startsWith("#") ? a.accent : "#7a5af0",
+        }) as HTMLInputElement;
+        custom.addEventListener("change", () => void this.set({appearance: {accent: custom.value}}));
+
+        const scale = h("input", {type: "range", min: "80", max: "150", step: "5", value: String(Math.round(a.uiScale * 100)), "data-key": "scale"}) as HTMLInputElement;
+        const scaleLabel = h("span", {class: "mono", style: {width: "44px", "text-align": "right"}}, `${Math.round(a.uiScale * 100)}%`);
+        scale.addEventListener("input", () => (scaleLabel.textContent = `${scale.value}%`));
+        scale.addEventListener("change", () => void this.set({appearance: {uiScale: Number(scale.value) / 100}}));
+
+        return [
+            ...this.header("Appearance", "Calyx restyles Proton Mail using Proton's own theming variables, so every Proton feature keeps working. Changes apply instantly."),
+            this.group(
+                "Theme",
+                this.row(
+                    "Mode",
+                    "Follow your system's light/dark setting, or keep one fixed.",
+                    this.segmented("mode", [["system", "System"], ["light", "Light"], ["dark", "Dark"]], mode, (m) =>
+                        void this.set({appearance: {theme: m === "system" ? "system" : m === "light" ? a.lightTheme : a.darkTheme}}),
+                    ),
+                ),
+                h("div", {class: "row stack"}, h("div", {class: "row-label"}, "Light theme"), h("div", {class: "theme-grid", style: {padding: "4px 0 0"}}, ...lights.map((id) => this.themeCard(id, a.lightTheme === id, () => pickTheme(id))))),
+                h("div", {class: "row stack"}, h("div", {class: "row-label"}, "Dark theme"), h("div", {class: "theme-grid", style: {padding: "4px 0 0"}}, ...darks.map((id) => this.themeCard(id, a.darkTheme === id, () => pickTheme(id))))),
+            ),
+            this.group(
+                "Colour & size",
+                this.row("Accent colour", "Used for selection, links, buttons and focus. Presets adapt to light and dark.", h("div", {class: "swatches"}, swatches, custom)),
+                this.row("Interface size", "Scales the whole mailbox interface. Also Ctrl + / Ctrl − / Ctrl 0.", h("div", {class: "row-control"}, scale, scaleLabel)),
+                this.row("Reduce motion", "Turn off animations and transitions.", this.toggle("reduce-motion", a.reduceMotion, (v) => void this.set({appearance: {reduceMotion: v}}))),
+            ),
+            this.note("Tip: if you use a dark Calyx theme, also choose a dark theme in Proton's own Settings → Appearance so Proton can adapt e-mail content for dark mode. Calyx never alters message contents itself."),
+        ];
+    }
+
+    private mailbox(): Node[] {
+        const a = this.prefs.appearance;
+        const l = this.prefs.layout;
+        return [
+            ...this.header("Mailbox layout", "Fine-tune how the folder sidebar, message list and reading pane look. Column/row layout and conversation grouping are Proton settings and stay in Proton's Settings → Appearance."),
+            this.group(
+                "Layout",
+                this.row("Folder sidebar", "Hide the folder sidebar to give the list and reading pane more room. Ctrl+Shift+B.", this.toggle("sidebar", !l.sidebarCollapsed, (v) => void this.set({layout: {sidebarCollapsed: !v}}))),
+                this.row("Reading width", "Maximum width of the message reading area on wide screens.", this.segmented("reading", [["narrow", "Narrow"], ["comfortable", "Comfortable"], ["full", "Full"]], l.readingWidth, (v) => void this.set({layout: {readingWidth: v}}))),
+                this.row("Density", "Spacing of folders and messages.", this.segmented("density", [["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]], a.density, (v) => void this.set({appearance: {density: v}}))),
+            ),
+            this.group(
+                "Message list",
+                this.row("Selected message", "How the open message is highlighted.", this.segmented("selection", [["tint", "Tinted"], ["fill", "Filled"], ["outline", "Outline"]], a.selectionStyle, (v) => void this.set({appearance: {selectionStyle: v}}))),
+                this.row("Unread messages", "How unread messages stand out.", this.segmented("unread", [["bold", "Bold"], ["accent", "Accent bar"], ["tint", "Tinted"]], a.unreadStyle, (v) => void this.set({appearance: {unreadStyle: v}}))),
+                this.row("Read messages", "Soften messages you have already read.", this.segmented("read", [["muted", "Muted"], ["plain", "Plain"]], a.readStyle, (v) => void this.set({appearance: {readStyle: v}}))),
+            ),
+            this.group(
+                "Compatibility",
+                this.row(
+                    "Layout refinements",
+                    "Spacing, shape and typography polish on top of the colour theme. If a Proton update changes its layout, Calyx turns this off automatically and keeps colour-only styling.",
+                    this.toggle("refinements", a.refinements, (v) => void this.set({appearance: {refinements: v}})),
+                ),
+                this.row(
+                    "Safe mode",
+                    "Show Proton's standard interface with no Calyx styling — use this if anything ever looks wrong. Ctrl+Alt+Shift+S.",
+                    h("button", {class: "btn", on: {click: () => void action(this.info.safeMode ? "exit-safe-mode" : "enter-safe-mode").then(() => this.open())}}, this.info.safeMode ? "Leave safe mode" : "Enter safe mode"),
+                ),
+            ),
+        ];
+    }
+
+    private notifications(): Node[] {
+        const n = this.prefs.notifications;
+        return [
+            ...this.header("Notifications", "Desktop notifications come from Proton itself while Calyx is open. Calyx never downloads mail in the background to create notifications."),
+            this.group(
+                null,
+                this.row("Desktop notifications", "Allow Proton to show system notifications for new mail. Also enable them in Proton's Settings → Messages if prompted.", this.toggle("notif", n.enabled, (v) => void this.set({notifications: {enabled: v}}))),
+                this.row("Unread badge", "Show the unread count on the taskbar / launcher icon.", this.toggle("badge", n.unreadBadge, (v) => void this.set({notifications: {unreadBadge: v}}))),
+            ),
+            this.note("To keep receiving notifications with the window closed, enable “Keep running in the tray when closed” under Window & startup."),
+        ];
+    }
+
+    private windowPage(): Node[] {
+        const t = this.prefs.tray;
+        const linux = this.info.platform === "linux";
+        return [
+            ...this.header("Window & startup", "Desktop integration. Calyx runs no background services of its own."),
+            this.group(
+                "Tray",
+                this.row("Show tray icon", "Quick access to Calyx from the system tray.", this.toggle("tray", t.enabled, (v) => void this.set({tray: {enabled: v}}))),
+                this.row("Keep running in the tray when closed", "Closing the window hides it instead of quitting.", this.toggle("close-tray", t.closeToTray, (v) => void this.set({tray: {closeToTray: v}}), !t.enabled)),
+            ),
+            this.group(
+                "Startup",
+                this.row("Launch at login", this.info.packaged ? "Start Calyx when you sign in to your computer." : "Available in the installed app only.", this.toggle("login", this.prefs.startup.launchAtLogin, (v) => void this.set({startup: {launchAtLogin: v}}), !this.info.packaged)),
+                this.row("Start hidden in the tray", "When launched at login, start minimised to the tray.", this.toggle("start-min", t.startMinimized, (v) => void this.set({tray: {startMinimized: v}}), !t.enabled)),
+            ),
+            linux
+                ? this.group(
+                      "Linux",
+                      this.row("Use the native window frame", "Use your window manager's decorations instead of the integrated title bar (useful on some Wayland compositors). Restart required.", this.toggle("native-frame", this.prefs.window.nativeFrame, (v) => void this.set({window: {nativeFrame: v}}))),
+                  )
+                : h("span"),
+        ];
+    }
+
+    private downloads(): Node[] {
+        const d = this.prefs.downloads;
+        return [
+            ...this.header("Downloads", "Attachments are downloaded only when you choose to, straight to your chosen folder. They are never cached by Calyx and never opened automatically."),
+            this.group(
+                null,
+                this.row("When saving an attachment", null, this.segmented("dl-mode", [["ask", "Ask where to save"], ["folder", "Save to folder"]], d.mode, (v) => void this.set({downloads: {mode: v}}))),
+                this.row(
+                    "Download folder",
+                    d.folder || "System Downloads folder",
+                    h(
+                        "div",
+                        {class: "row-control"},
+                        h("button", {class: "btn", on: {click: () => void action("choose-download-folder").then(() => this.open())}}, icon("folder"), "Choose…"),
+                        h("button", {class: "btn ghost", on: {click: () => void action("open-download-folder")}}, "Open"),
+                    ),
+                ),
+            ),
+        ];
+    }
+
+    // ------------------------------------------------------------------ storage
+
+    private storage(): Node[] {
+        const s = this.prefs.storage;
+        const container = h("div", null, h("div", {class: "card meter-wrap"}, h("div", {class: "row-desc"}, "Measuring…")));
+        const refresh = async (clear?: "cache" | "temp" | "search" | "logs") => {
+            if (this.storageBusy) return;
+            this.storageBusy = true;
+            try {
+                this.storageReport = clear ? await invoke<StorageReport>("storage:clear", clear) : await invoke<StorageReport>("storage:report");
+            } finally {
+                this.storageBusy = false;
+            }
+            container.replaceChildren(this.storageMeter(this.storageReport, refresh));
+        };
+        if (this.storageReport) container.replaceChildren(this.storageMeter(this.storageReport, refresh));
+        void refresh();
+
+        const presets = h(
+            "div",
+            {class: "chips", role: "radiogroup", "aria-label": "Storage allowance"},
+            ...STORAGE_ALLOWANCE_PRESETS_MB.map((mb) =>
+                h(
+                    "button",
+                    {class: "chip", role: "radio", "aria-checked": String(s.allowanceMB === mb), "data-key": `allow:${mb}`, on: {click: () => void this.set({storage: {allowanceMB: mb}})}},
+                    mb >= 1024 ? `${mb / 1024} GB` : `${mb} MB`,
+                ),
+            ),
+        );
+        const customInput = h("input", {
+            class: "text-input",
+            type: "number",
+            min: "50",
+            max: "20480",
+            step: "10",
+            style: {width: "96px"},
+            "aria-label": "Custom allowance in MB",
+            "data-key": "allow:custom",
+            value: (STORAGE_ALLOWANCE_PRESETS_MB as readonly number[]).includes(s.allowanceMB) ? "" : String(s.allowanceMB),
+            placeholder: "Custom",
+        }) as HTMLInputElement;
+        customInput.addEventListener("change", () => {
+            const v = Number(customInput.value);
+            if (Number.isFinite(v) && v >= 50) void this.set({storage: {allowanceMB: Math.round(v)}});
+        });
+
+        return [
+            ...this.header("Storage", "Calyx keeps no mailbox archive. Local data is limited to Proton's sign-in session, settings, and a small browser cache that makes Proton load faster."),
+            h("section", {class: "group"}, h("h3", {class: "group-title"}, "Usage"), container),
+            this.group(
+                "Allowance",
+                this.row("Storage allowance", "Target ceiling for Calyx's application data. Installation files and your downloads are not counted.", h("div", {class: "row-control"}, presets, customInput, h("span", {class: "row-desc"}, "MB"))),
+                this.row("Automatic cleanup", "When usage exceeds the allowance, clear caches automatically (never your sign-in or settings).", this.toggle("auto-clean", s.autoCleanup, (v) => void this.set({storage: {autoCleanup: v}}))),
+            ),
+            this.group(
+                "Proton message-content search",
+                this.row(
+                    "Allow a local content-search index",
+                    "Proton can optionally index decrypted message contents on this device to search inside messages. It is off by default and can use hundreds of MB. Turn it on here only if you also enable it in Proton's Settings → Messages → Search message content.",
+                    this.toggle("allow-es", s.allowSearchIndex, (v) => void this.set({storage: {allowSearchIndex: v}})),
+                ),
+            ),
+            this.note(
+                "Chromium cannot enforce a single hard cap across all storage types. Calyx caps the HTTP cache at startup, monitors the total every 15 minutes, cleans caches automatically when needed and tells you if the allowance still cannot be met. Changes to the allowance resize the cache cap on next start.",
+            ),
+        ];
+    }
+
+    private storageMeter(r: StorageReport, refresh: (k?: "cache" | "temp" | "search" | "logs") => Promise<void>): Node {
+        const b = r.breakdown;
+        const siteData = b.siteDataLocalStorage + b.siteDataSessionStorage + b.siteDataCookies + b.serviceWorker;
+        const segments: Array<[string, number, string]> = [
+            ["Browser cache", b.httpCache, "var(--c-accent)"],
+            ["Engine caches (code, GPU)", b.codeCache + b.gpuCache, "color-mix(in oklab, var(--c-accent) 55%, var(--c-reader))"],
+            ["Proton databases (IndexedDB)", b.siteDataIndexedDb, "var(--c-info)"],
+            ["Sign-in & site data", siteData, "var(--c-success)"],
+            ["Temporary & crash files", b.temp + b.crashReports, "var(--c-warning)"],
+            ["Logs & settings", b.logs + b.preferences, "var(--c-text-hint)"],
+            ["Other engine files", b.other, "var(--c-strong)"],
+        ];
+        const scale = Math.max(r.total, r.allowanceBytes);
+        const meter = h(
+            "div",
+            {class: `meter ${r.overAllowance ? "over" : ""}`, role: "img", "aria-label": `${formatBytes(r.total)} of ${formatBytes(r.allowanceBytes)} used`},
+            ...segments.map(([, v, c]) => h("span", {style: {width: `${(v / scale) * 100}%`, background: c}})),
+        );
+        const legend = h(
+            "div",
+            {class: "legend"},
+            ...segments.map(([name, v, c]) => h("div", {class: "legend-row"}, h("span", {class: "dot", style: {background: c}}), h("span", {class: "name"}, name), h("span", {class: "val"}, formatBytes(v)))),
+        );
+        const pct = Math.round((r.total / r.allowanceBytes) * 100);
+        const busy = (btn: HTMLButtonElement, kind: "cache" | "temp" | "search" | "logs") => {
+            btn.disabled = true;
+            void refresh(kind);
+        };
+        const searchState = r.searchIndexPresent
+            ? this.prefs.storage.allowSearchIndex
+                ? this.note(`Proton's content-search index is present on this device (${r.searchIndexDatabases} database${r.searchIndexDatabases === 1 ? "" : "s"}). It is included in “Proton databases”.`)
+                : this.note("Proton's content-search index is present but not allowed in Calyx. Turn off “Search message content” in Proton's Settings → Messages, then clear it below.", true)
+            : null;
+
+        const btn = (label: string, kind: "cache" | "temp" | "search" | "logs", cls = "btn") => {
+            const b2 = h("button", {class: cls}, label) as HTMLButtonElement;
+            b2.addEventListener("click", () => {
+                if (kind === "search" && !confirm("Clear Proton's local databases (search index and offline data) for mail.proton.me? Your mailbox on Proton's servers is not affected. You may be asked to sign in again.")) return;
+                busy(b2, kind);
+            });
+            return b2;
+        };
+
+        return h(
+            "div",
+            null,
+            h(
+                "div",
+                {class: "card meter-wrap"},
+                h(
+                    "div",
+                    {class: "meter-head"},
+                    h("div", {class: "meter-value"}, formatBytes(r.total), h("small", null, `  of ${formatBytes(r.allowanceBytes)} allowance · ${pct}%`)),
+                    h("button", {class: "btn ghost", on: {click: () => void refresh()}}, "Refresh"),
+                ),
+                meter,
+                legend,
+            ),
+            searchState ? h("div", {style: {marginTop: "12px"}}, searchState) : null,
+            h(
+                "div",
+                {class: "card", style: {marginTop: "12px"}},
+                this.row("Browser cache", `Proton's web assets kept to load faster. Capped at ${formatBytes(r.httpCacheBudgetBytes)}.`, btn("Clear cache", "cache")),
+                this.row("Temporary files", "Crash dumps and graphics/code caches (cleared fully on next start).", btn("Clear", "temp")),
+                this.row("Proton local databases", "Optional search index and offline data stored by Proton in this app.", btn("Clear", "search", "btn danger")),
+                this.row("Logs", "Small local diagnostic log (no message content, no addresses).", btn("Clear", "logs")),
+                this.row("Reset application data", "Sign out, clear everything and restore defaults.", h("button", {class: "btn danger", on: {click: () => void action("reset-app-data")}}, "Reset…")),
+            ),
+            h(
+                "div",
+                {class: "card", style: {marginTop: "12px"}},
+                h(
+                    "dl",
+                    {class: "kv"},
+                    h("dt", null, "Data folder"),
+                    h("dd", {class: "mono"}, r.dataDir),
+                    h("dt", null, "Installation"),
+                    h("dd", null, `${formatBytes(r.installSize)} — not counted towards the allowance`),
+                    h("dt", null, "Last measured"),
+                    h("dd", null, new Date(r.measuredAt).toLocaleTimeString()),
+                ),
+                h("div", {class: "row"}, h("div", {class: "row-text"}), h("button", {class: "btn ghost", on: {click: () => void action("open-data-folder")}}, icon("folder"), "Open data folder")),
+            ),
+        );
+    }
+
+    // ------------------------------------------------------------------ privacy
+
+    private privacy(): Node[] {
+        const p = this.prefs.privacy;
+        const linux = this.info.platform === "linux";
+        const diag = h("div", {class: "card"}, h("div", {class: "row-desc", style: {padding: "16px"}}, "Loading…"));
+        void invoke<NetworkDiagnostics>("diag:network").then((d) => {
+            diag.replaceChildren(
+                h(
+                    "dl",
+                    {class: "kv"},
+                    h("dt", null, "Telemetry blocked"),
+                    h("dd", null, `${d.blockedTelemetry} request${d.blockedTelemetry === 1 ? "" : "s"}`),
+                    h("dt", null, "AI assistant blocked"),
+                    h("dd", null, `${d.blockedAi} request${d.blockedAi === 1 ? "" : "s"}`),
+                    h("dt", null, "Third-party blocked"),
+                    h("dd", null, d.blockedThirdParty.length ? d.blockedThirdParty.map((x) => `${x.host} (${x.count})`).join(", ") : "None"),
+                    h("dt", null, "Remote image hosts"),
+                    h("dd", null, `${d.allowedRemoteImageHosts} (only when Proton loads remote content)`),
+                    h("dt", null, "Since"),
+                    h("dd", null, new Date(d.since).toLocaleString()),
+                ),
+            );
+        });
+        return [
+            ...this.header("Privacy & security", "Calyx talks only to Proton. It contains no analytics, no telemetry, no crash reporting and no AI, and it never runs its own code inside the Proton page."),
+            this.group(
+                "Network",
+                this.row("Block Proton diagnostics", "Block Proton's usage-statistics and crash-report endpoints. Mail is unaffected. Bug reports you send yourself still work.", this.toggle("block-telemetry", p.blockProtonTelemetry, (v) => void this.set({privacy: {blockProtonTelemetry: v}}))),
+                this.row(
+                    "Hide Proton's AI assistant",
+                    "Hide Lumo buttons and panels and block lumo.proton.me. Calyx itself contains no AI. Turn off to use Proton's AI features.",
+                    this.toggle("hide-ai", p.hideProtonAi, (v) => void this.set({privacy: {hideProtonAi: v}})),
+                ),
+                this.row("Block third-party resources", "Block scripts, styles, fonts and frames from non-Proton hosts. Remote images in e-mails still follow Proton's own remote-content setting.", this.toggle("block-3p", p.blockThirdPartyRequests, (v) => void this.set({privacy: {blockThirdPartyRequests: v}}))),
+            ),
+            this.group(
+                "Session",
+                this.row("Sign out when Calyx quits", "Clear the Proton session and site data every time you quit. You will sign in (and complete 2FA) on each start.", this.toggle("clear-exit", this.prefs.storage.clearSessionOnExit, (v) => void this.set({storage: {clearSessionOnExit: v}}))),
+                this.row(
+                    "Spell checking",
+                    linux ? "On Linux, dictionaries are downloaded once from Google's servers (no text is sent). Off by default." : "Uses the operating system's spell checker. Nothing is sent over the network.",
+                    this.toggle("spell", p.spellcheck, (v) => void this.set({privacy: {spellcheck: v}})),
+                ),
+            ),
+            h("section", {class: "group"}, h("h3", {class: "group-title"}, "This session"), diag),
+            this.group(
+                "Protections always on",
+                h(
+                    "ul",
+                    {class: "bullet-list"},
+                    h("li", null, "Proton's own authentication, end-to-end encryption, HTML sanitisation and remote-content protection are used unchanged."),
+                    h("li", null, "The Proton page runs sandboxed with context isolation, no Node.js and no preload script; Calyx only adds CSS."),
+                    h("li", null, "Navigation is restricted to mail.proton.me, account.proton.me and verify.proton.me; other links open in your default browser."),
+                    h("li", null, "Camera, microphone, location and device access are denied. Cookies are encrypted with the OS keyring (DPAPI / Secret Service)."),
+                    h("li", null, "Crash dumps are never uploaded and are deleted at every start."),
+                ),
+            ),
+        ];
+    }
+
+    // ------------------------------------------------------------------ about
+
+    private about(): Node[] {
+        const i = this.info;
+        const sc: Array<[string, string]> = [
+            ["Settings", "Ctrl ,"],
+            ["Toggle folder sidebar", "Ctrl Shift B"],
+            ["Switch light / dark", "Ctrl Shift L"],
+            ["Reload Proton", "Ctrl R"],
+            ["Interface size", "Ctrl +  /  Ctrl −  /  Ctrl 0"],
+            ["Back", "Alt ←"],
+            ["Full screen", "F11"],
+            ["Safe mode", "Ctrl Alt Shift S"],
+            ["Proton's own shortcuts", "Enable in Proton Settings → Shortcuts"],
+        ];
+        return [
+            ...this.header("About Calyx", "A lightweight, privacy-first desktop interface for Proton Mail. Not affiliated with Proton AG."),
+            this.group(
+                null,
+                h(
+                    "dl",
+                    {class: "kv"},
+                    h("dt", null, "Version"),
+                    h("dd", null, `${i.version}${i.portable ? " (portable)" : ""}${i.packaged ? "" : " (development)"}`),
+                    h("dt", null, "Engine"),
+                    h("dd", null, `Electron ${i.electron} · Chromium ${i.chrome}`),
+                    h("dt", null, "Platform"),
+                    h("dd", null, `${i.platform} ${i.arch}`),
+                    h("dt", null, "Data folder"),
+                    h("dd", {class: "mono"}, i.dataDir),
+                    h("dt", null, "Installed in"),
+                    h("dd", {class: "mono"}, i.installDir),
+                ),
+            ),
+            this.group("Keyboard shortcuts", h("div", {class: "shortcuts"}, ...sc.flatMap(([a, k]) => [h("span", null, a), h("kbd", null, k)]))),
+            this.group(
+                "Licences",
+                h(
+                    "ul",
+                    {class: "bullet-list"},
+                    h("li", null, "Calyx is licensed under GPL-3.0-or-later."),
+                    h("li", null, "Architecture informed by ElectronMail (GPL-3.0, © Vladimir Yakovlev) and Proton's WebClients (GPL-3.0, © Proton AG). See NOTICE.md."),
+                    h("li", null, "Inter typeface © The Inter Project Authors, SIL Open Font License 1.1."),
+                    h("li", null, "Proton and Proton Mail are trademarks of Proton AG."),
+                ),
+            ),
+        ];
+    }
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Calyx</title>
+    <link rel="stylesheet" href="shell.css">
+    <script type="module" src="shell.js"></script>
+</head>
+<body>
+<header class="titlebar" id="titlebar">
+    <div class="tb-left">
+        <button class="icon-btn no-drag" id="btn-sidebar" title="Toggle folder sidebar (Ctrl+Shift+B)" aria-label="Toggle folder sidebar"></button>
+        <div class="brand" aria-hidden="true">
+            <span class="brand-mark" id="brand-mark"></span>
+            <span class="brand-name">Calyx</span>
+        </div>
+        <span class="tb-divider" aria-hidden="true"></span>
+        <div class="tb-view" id="tb-view" aria-live="polite">
+            <span class="tb-view-label" id="tb-view-label"></span>
+            <span class="tb-count" id="tb-count" hidden></span>
+        </div>
+    </div>
+    <div class="tb-right">
+        <button class="status-chip no-drag" id="chip-safe" hidden title="Safe mode is on — click to restore Calyx styling">Safe mode</button>
+        <button class="status-chip warn no-drag" id="chip-degraded" hidden title="Proton's layout changed; Calyx is using colour-only styling">Basic styling</button>
+        <button class="status-chip warn no-drag" id="chip-storage" hidden title="Storage allowance exceeded">Storage</button>
+        <button class="icon-btn no-drag" id="btn-back" title="Back (Alt+Left)" aria-label="Back" hidden></button>
+        <button class="icon-btn no-drag" id="btn-reload" title="Reload (Ctrl+R)" aria-label="Reload"></button>
+        <button class="icon-btn no-drag" id="btn-theme" title="Switch light / dark (Ctrl+Shift+L)" aria-label="Switch light or dark theme"></button>
+        <button class="icon-btn no-drag" id="btn-settings" title="Settings (Ctrl+,)" aria-label="Settings"></button>
+    </div>
+    <div class="progress" id="progress" aria-hidden="true"><span></span></div>
+</header>
+
+<main class="stage" id="stage">
+    <section class="screen" id="screen-status" hidden>
+        <div class="status-card">
+            <div class="status-art" id="status-art"></div>
+            <h1 id="status-title"></h1>
+            <p id="status-text"></p>
+            <p class="status-detail" id="status-detail"></p>
+            <div class="status-actions">
+                <button class="btn primary" id="status-retry">Try again</button>
+                <button class="btn" id="status-safe">Open in safe mode</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="settings" id="settings" hidden aria-label="Settings">
+        <nav class="settings-nav" id="settings-nav" aria-label="Settings sections"></nav>
+        <div class="settings-body" id="settings-body" tabindex="-1"></div>
+    </section>
+</main>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

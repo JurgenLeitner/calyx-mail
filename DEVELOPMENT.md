@@ -1,0 +1,78 @@
+# Development
+
+## Requirements
+
+Node.js 24+, npm, Git. No other toolchain: TypeScript compiles with `tsc`, the
+shell UI has no framework, and packaging uses electron-builder.
+
+## Layout
+
+```
+src/main/       main process (security, window, storage, network, desktop)
+src/preload/    shell-only preload (sandboxed; no local imports allowed)
+src/renderer/   shell UI: index.html, shell.css (design system), shell.ts, settings.ts
+src/shared/     themes (tokens), CSS generation, prefs schema, IPC contract
+resources/      proton/refinements.css, icons
+assets/         icon.svg (source)       build/  icon.png, installer.nsh
+test/unit/      node:test unit tests     test/e2e/ Playwright-driven Electron tests
+packaging/arch/ PKGBUILD                 .github/workflows/  CI builds
+```
+
+## Commands
+
+```bash
+npm ci                 # install (exact versions)
+npm start              # build + run
+npm run dev            # build + run with DevTools available
+npm run typecheck
+npm test               # unit tests
+npm run test:e2e       # launches the real app with a throw-away profile (public sign-in page only)
+npm run icons          # re-render icons from assets/icon.svg
+npm run dist:win       # Windows installer + portable  → release/
+npm run dist:linux     # AppImage + pacman + tar.gz (run on Linux / CI)
+node test/e2e/packaged-smoke.mjs   # smoke test of release/*-unpacked
+```
+
+Environment for development only (ignored in packaged builds):
+`CALYX_TEST_PROFILE=<dir>` (use a separate data folder), `CALYX_LOG_LEVEL=debug`.
+
+## Rules
+
+* **Never use your real mailbox from development tools.** Automated tests only
+  load Proton's public sign-in page. Signed-in testing happens manually, in the
+  installed app, by the owner (docs/TESTING.md).
+* No credentials, profiles, cookies, HAR files, logs or mail in the repository
+  (`.gitignore` enforces the common cases).
+* Don't add runtime dependencies without a strong reason. (There are none today.)
+* Colours only via tokens; Proton hooks only via the list in DESIGN.md.
+* Never inject JavaScript into the Proton main world.
+
+## Git workflow
+
+* `main` — releasable. Substantial work happens on `feature/*` branches, merged
+  with `--no-ff` so history shows each feature.
+* `reference/electronmail` — unmodified ElectronMail history (read-only reference).
+  Remote `electronmail-upstream` has its push URL disabled.
+* Releases: bump `package.json` version, update CHANGELOG.md, tag `vX.Y.Z`,
+  push the tag → CI builds Linux packages; build Windows locally
+  (`npm run dist:win`) and attach to the GitHub release with `gh release upload`.
+
+## Maintenance
+
+**Proton updates** arrive automatically (live web app). After a noticeable
+Proton redesign:
+1. Open Calyx; if the "Basic styling" chip appears, refinements were disabled automatically.
+2. `npm run dev`, sign in with a test account, inspect class names, update
+   `resources/proton/refinements.css` and the hook table in DESIGN.md.
+3. Compare Proton's theme variables:
+   `packages/styles/scss/base/custom-properties/_optionals.scss` and
+   `packages/colors/themes/dist/*.theme.css` in ProtonMail/WebClients.
+
+**Electron security updates** (monthly or on Chromium CVEs):
+`npm i -D electron@latest`, `npm test && npm run test:e2e`, rebuild, release.
+Check the Electron breaking-changes page for `WebContentsView`, `session`,
+`protocol.handle` and fuse changes.
+
+**Upstream reference**: `git fetch electronmail-upstream` and diff
+`reference/electronmail` to review ElectronMail's handling of new Proton
+behaviour (e.g. entry URLs, UA changes); port ideas, not code.

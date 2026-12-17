@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calyx
+GenericName=Mail
+Comment=Privacy-first desktop interface for Proton Mail
+Exec=calyx %U
+Icon=calyx
+Terminal=false
+Categories=Network;Email;
+Keywords=mail;email;proton;
+StartupWMClass=Calyx
