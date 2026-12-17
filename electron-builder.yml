@@ -60,6 +60,9 @@ linux:
     - tar.gz
   icon: build/icon.png
   executableName: calyx
+  # Neutral placeholder; no personal address is embedded in packages.
+  maintainer: "Calyx <calyx@localhost.invalid>"
+  syncDesktopName: true
   category: Network
   synopsis: Privacy-first desktop interface for Proton Mail
   description: Calyx is a lightweight, redesigned desktop interface for Proton Mail. It keeps no local mailbox archive.
@@ -69,7 +72,7 @@ linux:
       GenericName: Mail
       Comment: Privacy-first desktop interface for Proton Mail
       Categories: Network;Email;
-      StartupWMClass: Calyx
+      StartupWMClass: calyx
       Keywords: mail;email;proton;
   artifactName: Calyx-${version}-${arch}.${ext}
 
