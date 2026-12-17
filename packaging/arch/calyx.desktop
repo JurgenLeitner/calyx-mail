@@ -8,4 +8,4 @@ Icon=calyx
 Terminal=false
 Categories=Network;Email;
 Keywords=mail;email;proton;
-StartupWMClass=Calyx
+StartupWMClass=calyx

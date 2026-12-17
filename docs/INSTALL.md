@@ -51,7 +51,7 @@ chmod +x Calyx-<version>-x86_64.AppImage && ./Calyx-<version>-x86_64.AppImage
   *Use the native window frame* (restart).
 * Example Hyprland rules (`~/.config/hypr/hyprland.conf`):
   ```
-  windowrulev2 = float, class:^(Calyx)$, title:^(Save attachment)$
+  windowrulev2 = float, class:^(calyx)$, title:^(Save attachment)$
   bind = SUPER, M, exec, calyx
   ```
 * Notifications use the freedesktop notification service (mako/dunst/swaync).
