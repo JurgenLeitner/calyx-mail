@@ -36,6 +36,7 @@ let current: PreviewFileMeta | null = null;
 let rendered = false;
 let filesOpen = false;
 let pages = 0;
+let markupShown = true;
 
 // ------------------------------------------------------------------ render frame
 
@@ -91,6 +92,11 @@ window.addEventListener("message", (e: MessageEvent) => {
             break;
         case "link":
             void invoke("viewer:open-link", String(ev.href));
+            break;
+        case "markup":
+            markupShown = ev.shown;
+            $("btn-markup").hidden = !ev.available;
+            $("btn-markup").setAttribute("aria-pressed", String(ev.shown));
             break;
     }
 });
@@ -269,6 +275,7 @@ const applyState = async (s: ViewerState): Promise<void> => {
     showOverlay(loadingView(`Opening ${file.meta.name}…`));
     // Hand the bytes to the render frame and keep no copy here.
     const data = file.data.buffer.slice(file.data.byteOffset, file.data.byteOffset + file.data.byteLength) as ArrayBuffer;
+    $("btn-markup").hidden = true;
     post({type: "load", meta: file.meta, data, theme: theme!}, [data]);
 };
 
@@ -374,6 +381,7 @@ setBtn("btn-zoom-out", "zoomOut");
 setBtn("btn-zoom-in", "zoomIn");
 setBtn("btn-fit", "fit");
 setBtn("btn-find", "search");
+setBtn("btn-markup", "markup", "Markup");
 setBtn("btn-fullscreen", "fullscreen");
 setBtn("btn-external", "external", "Open in app");
 setBtn("btn-download", "download", "Download");
@@ -393,6 +401,7 @@ $("btn-zoom-out").addEventListener("click", () => post({type: "zoom", action: "o
 $("btn-zoom-in").addEventListener("click", () => post({type: "zoom", action: "in"}));
 $("zoom-label").addEventListener("click", () => post({type: "zoom", action: "reset"}));
 $("btn-fit").addEventListener("click", () => post({type: "zoom", action: "fit"}));
+$("btn-markup").addEventListener("click", () => post({type: "markup", show: !markupShown}));
 $("btn-find").addEventListener("click", () => ($("findbar").hidden ? openFind() : closeFind()));
 $("btn-find-prev").addEventListener("click", () => find(true, true));
 $("btn-find-next").addEventListener("click", () => find(false, true));

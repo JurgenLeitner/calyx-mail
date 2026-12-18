@@ -107,8 +107,12 @@ you click one. Calyx never talks to Proton's API itself and never sees keys.
   `src/main/security.ts`) repeat that (`connect-src`/`img-src` limited to self, blob, data).
   The e2e test confirms viewer windows make no network requests.
 * **Nothing executes.** PDF: pdf.js with `isEvalSupported:false`, no scripting, no
-  XFA. Office: values and text only (SheetJS with `bookVBA:false`, docx-preview,
-  a home-made PPTX reader); macros are never run. HTML attachments are sanitised and
+  XFA. Office: SheetJS with `bookVBA:false`, docx-preview and Calyx's own PPTX reader
+  (`render/pptx.ts`) draw from the file's XML; macros, OLE objects and embedded code are
+  never run. Excel formulas that have no stored result are calculated by a small
+  interpreter (`render/formula.ts`) over the workbook's own cells: no `eval`, no external
+  links, no network. Word files are adjusted in memory only (moved text shown as
+  changes) before rendering. HTML attachments are sanitised and
   shown in a script-less sandboxed iframe with a CSP that loads nothing remote.
   Scripts (`.js`, `.ps1`, `.sh` …) are shown as plain text. Programs and installers
   (`.exe`, `.msi`, `.lnk`, `.bat`, `.AppImage`, `.iso` …) are never offered for opening.

@@ -65,6 +65,8 @@ export type RenderCommand =
     | {type: "page"; page: number}
     | {type: "find"; query: string; backwards: boolean; again: boolean}
     | {type: "find-clear"}
+    /** Word: show or hide tracked changes and comments. */
+    | {type: "markup"; show: boolean}
     | {type: "unload"}
     /** Ask the frame to (re)announce itself; avoids a start-up race. */
     | {type: "ping"};
@@ -78,6 +80,8 @@ export type RenderEvent =
     | {type: "page"; page: number; pages: number}
     | {type: "find"; matches: number; current: number}
     | {type: "link"; href: string}
+    /** Word: whether the document has tracked changes or comments, and whether they are shown. */
+    | {type: "markup"; available: boolean; shown: boolean}
     | {type: "key"; key: string; ctrl: boolean; shift: boolean; alt: boolean};
 
 export const VIEWER_ORIGIN = "calyx://viewer";

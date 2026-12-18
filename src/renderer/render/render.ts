@@ -22,6 +22,7 @@ interface Renderer {
     page?(n: number): void;
     find?(query: string, backwards: boolean, again: boolean): void;
     clearFind?(): void;
+    markup?(show: boolean): void;
     destroy(): void;
 }
 
@@ -364,9 +365,12 @@ const loadCss = (path: string): void => {
 
 const renderSheet = async (_meta: PreviewFileMeta, data: ArrayBuffer): Promise<{r: Renderer; pages: number; note: string | null}> => {
     const XLSX = (await importVendor("xlsx/xlsx.mjs")).default;
-    // Values only: no formulas are evaluated, no macros (VBA) are read, no external links are followed.
+    // Stored values are shown as they are. Formulas are read only to fill in results the file
+    // does not contain (see formula.ts); no macros (VBA) are read and no external links are followed.
     // nodim: size each sheet from its cells, not from the file's stated size (some exporters state too small an area).
-    const wb = XLSX.read(new Uint8Array(data), {type: "array", dense: true, nodim: true, cellFormula: false, cellHTML: false, cellStyles: false, bookVBA: false, sheetStubs: false, WTF: false});
+    const wb = XLSX.read(new Uint8Array(data), {type: "array", dense: true, nodim: true, cellNF: true, cellFormula: true, cellHTML: false, cellStyles: false, bookVBA: false, sheetStubs: true, WTF: false});
+    const {FormulaEngine} = await import("./formula.js");
+    const calculated = new FormulaEngine(wb, (fmt, v) => XLSX.SSF.format(fmt, v)).fillMissing();
     const names: string[] = wb.SheetNames ?? [];
     const hidden: boolean[] = names.map((_n: string, i: number) => !!wb.Workbook?.Sheets?.[i]?.Hidden);
     const wrap = el("div", "sheet-wrap");
@@ -404,18 +408,88 @@ const renderSheet = async (_meta: PreviewFileMeta, data: ArrayBuffer): Promise<{
     return {
         r: {zoom: z.zoom, page: (n) => show(n - 1), ...finder, destroy() {}},
         pages: names.length,
-        note: truncatedNote,
+        note:
+            [
+                truncatedNote,
+                calculated ? `${calculated.toLocaleString()} formula result${calculated === 1 ? " was" : "s were"} not stored in this file and ${calculated === 1 ? "was" : "were"} calculated by Calyx; they may differ from Excel for unusual functions.` : null,
+            ]
+                .filter(Boolean)
+                .join(" ") || null,
     };
+};
+
+const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+/** Word's usual reviewer colours, one per author in order of appearance. */
+const AUTHOR_COLOURS = ["#c0392b", "#2463b0", "#1e8449", "#8e44ad", "#b9770e", "#117a8b", "#a93268", "#5d6d7e"];
+
+interface DocxChange {
+    author: string;
+    date: string;
+}
+
+/**
+ * Prepare a Word file for the preview: moved text (which the renderer would drop) becomes
+ * an insertion / deletion, and each change is tagged so its author can be shown. Only the
+ * in-memory copy changes; nothing is written anywhere.
+ */
+const prepareDocx = async (data: ArrayBuffer): Promise<{blob: Blob; changes: Map<string, DocxChange>; comments: number}> => {
+    const fflate = await importVendor("fflate/browser.js");
+    const files: Record<string, Uint8Array> = fflate.unzipSync(new Uint8Array(data));
+    const changes = new Map<string, DocxChange>();
+    const td = new TextDecoder();
+    const te = new TextEncoder();
+    let n = 0;
+    for (const name of Object.keys(files)) {
+        if (!/^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/.test(name)) continue;
+        const doc = new DOMParser().parseFromString(td.decode(files[name]), "application/xml");
+        if (doc.getElementsByTagName("parsererror").length) continue;
+        let touched = false;
+        for (const [from, to] of [["moveFrom", "del"], ["moveTo", "ins"]] as const) {
+            for (const m of [...doc.getElementsByTagNameNS(W_NS, from)]) {
+                if (m.parentElement?.localName === "rPr") continue;
+                const repl = doc.createElementNS(W_NS, `w:${to}`);
+                for (const a of [...m.attributes]) repl.setAttributeNS(a.namespaceURI, a.name, a.value);
+                while (m.firstChild) repl.appendChild(m.firstChild);
+                m.replaceWith(repl);
+                if (to === "del") {
+                    for (const t of [...repl.getElementsByTagNameNS(W_NS, "t")]) {
+                        const d = doc.createElementNS(W_NS, "w:delText");
+                        d.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+                        d.textContent = t.textContent;
+                        t.replaceWith(d);
+                    }
+                }
+                touched = true;
+            }
+        }
+        for (const tag of ["ins", "del"]) {
+            for (const e of [...doc.getElementsByTagNameNS(W_NS, tag)]) {
+                if (e.parentElement?.localName === "rPr") continue;
+                const key = `calyx-${n++}`;
+                changes.set(key, {author: e.getAttributeNS(W_NS, "author") ?? "", date: e.getAttributeNS(W_NS, "date") ?? ""});
+                e.setAttributeNS(W_NS, "w:date", key);
+                touched = true;
+            }
+        }
+        if (touched) files[name] = te.encode(new XMLSerializer().serializeToString(doc));
+    }
+    let comments = 0;
+    if (files["word/comments.xml"]) {
+        const c = new DOMParser().parseFromString(td.decode(files["word/comments.xml"]), "application/xml");
+        comments = c.getElementsByTagNameNS(W_NS, "comment").length;
+    }
+    return {blob: new Blob([fflate.zipSync(files) as Uint8Array<ArrayBuffer>]), changes, comments};
 };
 
 const renderDocx = async (_meta: PreviewFileMeta, data: ArrayBuffer): Promise<{r: Renderer; pages: number; note: string | null}> => {
     await loadScript("jszip/jszip.min.js");
     await loadScript("docx-preview/docx-preview.min.js");
     const docx = (window as Any).docx;
+    const prepared = await prepareDocx(data);
     const host = el("div", "docx-host");
     const styles = el("div");
     root.append(host);
-    await docx.renderAsync(new Blob([data]), host, styles, {
+    await docx.renderAsync(prepared.blob, host, styles, {
         className: "docx",
         inWrapper: true,
         ignoreWidth: false,
@@ -426,8 +500,8 @@ const renderDocx = async (_meta: PreviewFileMeta, data: ArrayBuffer): Promise<{r
         renderFooters: true,
         renderFootnotes: true,
         renderEndnotes: true,
-        renderComments: false,
-        renderChanges: false,
+        renderComments: true,
+        renderChanges: true,
         useBase64URL: true,
         experimental: false,
         trimXmlDeclaration: true,
@@ -437,6 +511,44 @@ const renderDocx = async (_meta: PreviewFileMeta, data: ArrayBuffer): Promise<{r
         s.dataset["docx"] = "1";
         document.head.append(s);
     }
+    // Tracked changes: author colour and a tooltip ("Inserted by …, date").
+    const authors: string[] = [];
+    let changeCount = 0;
+    for (const e of host.querySelectorAll<HTMLElement>("ins[datetime], del[datetime]")) {
+        const c = prepared.changes.get(e.getAttribute("datetime") ?? "");
+        if (!c) continue;
+        changeCount++;
+        let i = authors.indexOf(c.author);
+        if (i < 0) i = authors.push(c.author) - 1;
+        e.style.setProperty("--chg", AUTHOR_COLOURS[i % AUTHOR_COLOURS.length]!);
+        const when = c.date && !Number.isNaN(Date.parse(c.date)) ? new Date(c.date).toLocaleString() : "";
+        e.title = `${e.localName === "ins" ? "Inserted" : "Deleted"}${c.author ? ` by ${c.author}` : ""}${when ? `, ${when}` : ""}`;
+        if (c.date) e.setAttribute("datetime", c.date);
+        else e.removeAttribute("datetime");
+    }
+    // Comments: numbered markers; the comment opens on hover or click.
+    let commentNo = 0;
+    for (const ref of host.querySelectorAll<HTMLElement>(".docx-comment-ref")) {
+        ref.textContent = String(++commentNo);
+        ref.tabIndex = 0;
+        ref.setAttribute("role", "button");
+        ref.addEventListener("click", () => ref.classList.toggle("pinned"));
+    }
+    const available = changeCount > 0 || commentNo > 0;
+    const highlights = (CSS as Any).highlights as Map<string, unknown> | undefined;
+    const commentHighlight = highlights?.get("docx-comments");
+    let shown = available;
+    const setMarkup = (show: boolean) => {
+        shown = show && available;
+        host.classList.toggle("markup-off", !shown);
+        if (highlights && commentHighlight) {
+            if (shown) highlights.set("docx-comments", commentHighlight);
+            else highlights.delete("docx-comments");
+        }
+        send({type: "markup", available, shown});
+    };
+    setMarkup(true);
+
     const sections = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>("section.docx")];
     const wrapper = () => host.querySelector<HTMLElement>(".docx-wrapper");
     const z = cssZoom(wrapper, () => {
@@ -458,246 +570,39 @@ const renderDocx = async (_meta: PreviewFileMeta, data: ArrayBuffer): Promise<{r
     root.addEventListener("scroll", onScroll, {passive: true});
     const pages = sections().length;
     send({type: "page", page: 1, pages});
+    const parts: string[] = [];
+    if (changeCount) parts.push(`${changeCount} tracked change${changeCount === 1 ? "" : "s"}${authors.length > 1 ? ` by ${authors.length} people` : ""}`);
+    if (commentNo) parts.push(`${commentNo} comment${commentNo === 1 ? "" : "s"}`);
     return {
         r: {
             zoom: z.zoom,
             page: (n) => sections()[Math.max(0, Math.min(pages - 1, n - 1))]?.scrollIntoView({block: "start"}),
             ...simpleFinder(() => host),
-            destroy: () => root.removeEventListener("scroll", onScroll),
+            markup: setMarkup,
+            destroy: () => {
+                root.removeEventListener("scroll", onScroll);
+                highlights?.delete("docx-comments");
+            },
         },
         pages,
-        note: "Word preview: layout is approximate; fields, comments and tracked changes are not shown, and macros never run.",
+        note: parts.length
+            ? `This document has ${parts.join(" and ")}; use Markup to show or hide them. Layout is approximate and macros never run.`
+            : "Word preview: layout is approximate and macros never run.",
     };
 };
 
-// ---- PowerPoint (simplified): text, pictures and tables placed as on the slide.
-
-const EMU_PER_PX = 9525;
-const SLIDE_W = 960;
+// ---- PowerPoint: see pptx.ts.
 
 const renderPptx = async (_meta: PreviewFileMeta, data: ArrayBuffer): Promise<{r: Renderer; pages: number; note: string | null}> => {
     const fflate = await importVendor("fflate/browser.js");
     const files: Record<string, Uint8Array<ArrayBuffer>> = fflate.unzipSync(new Uint8Array(data), {
         filter: (f: {name: string; originalSize: number}) => f.name.startsWith("ppt/") && f.originalSize < 64 * 1024 * 1024,
     });
-    const td = new TextDecoder();
-    const xml = (p: string): Document | null => (files[p] ? new DOMParser().parseFromString(td.decode(files[p]), "application/xml") : null);
-    const relsOf = (p: string): Map<string, string> => {
-        const dir = p.slice(0, p.lastIndexOf("/"));
-        const name = p.slice(p.lastIndexOf("/") + 1);
-        const doc = xml(`${dir}/_rels/${name}.rels`);
-        const map = new Map<string, string>();
-        for (const r of doc?.getElementsByTagName("Relationship") ?? []) {
-            const target = r.getAttribute("Target") ?? "";
-            if (r.getAttribute("TargetMode") === "External") continue;
-            const parts = (target.startsWith("/") ? target.slice(1) : `${dir}/${target}`).split("/");
-            const norm: string[] = [];
-            for (const s of parts) s === ".." ? norm.pop() : s !== "." && norm.push(s);
-            map.set(r.getAttribute("Id") ?? "", norm.join("/"));
-        }
-        return map;
-    };
-    const kids = (e: Element | null | undefined, local: string): Element[] => (e ? [...e.children].filter((c) => c.localName === local) : []);
-    const kid = (e: Element | null | undefined, local: string): Element | undefined => kids(e, local)[0];
-    const desc = (e: Element | null | undefined, local: string): Element | undefined => (e ? ([...e.getElementsByTagNameNS("*", local)][0] as Element | undefined) : undefined);
-
-    const pres = xml("ppt/presentation.xml");
-    const sz = desc(pres?.documentElement, "sldSz");
-    const cx = Number(sz?.getAttribute("cx") ?? 12192000);
-    const cy = Number(sz?.getAttribute("cy") ?? 6858000);
-    const scale = SLIDE_W / (cx / EMU_PER_PX);
-    const slideH = Math.round((cy / EMU_PER_PX) * scale);
-    const presRels = relsOf("ppt/presentation.xml");
-    const slidePaths = [...(desc(pres?.documentElement, "sldIdLst")?.children ?? [])]
-        .map((s) => presRels.get(s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") ?? s.getAttribute("r:id") ?? "") ?? "")
-        .filter((p) => !!files[p]);
-
-    const MIME: Record<string, string> = {png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", svg: "image/svg+xml", webp: "image/webp"};
-    type Box = {x: number; y: number; w: number; h: number};
-    const xfrmOf = (sp: Element): Box | null => {
-        const x = desc(kid(sp, "spPr") ?? kid(sp, "grpSpPr") ?? sp, "xfrm") ?? kid(sp, "xfrm");
-        const off = kid(x, "off");
-        const ext = kid(x, "ext");
-        if (!off || !ext) return null;
-        return {x: Number(off.getAttribute("x")), y: Number(off.getAttribute("y")), w: Number(ext.getAttribute("cx")), h: Number(ext.getAttribute("cy"))};
-    };
-    const phKey = (sp: Element): string | null => {
-        const ph = desc(sp, "ph");
-        if (!ph) return null;
-        return `${ph.getAttribute("type") ?? "body"}:${ph.getAttribute("idx") ?? ""}`;
-    };
-    const phType = (sp: Element): string => desc(sp, "ph")?.getAttribute("type") ?? (desc(sp, "ph") ? "body" : "");
-    const placeholderBoxes = (path: string): Map<string, Box> => {
-        const m = new Map<string, Box>();
-        const doc = xml(path);
-        for (const sp of doc ? [...doc.getElementsByTagNameNS("*", "sp")] : []) {
-            const k = phKey(sp);
-            const b = xfrmOf(sp);
-            if (k && b) {
-                m.set(k, b);
-                m.set(`${k.split(":")[0]}:`, m.get(`${k.split(":")[0]}:`) ?? b);
-            }
-        }
-        return m;
-    };
-    const color = (e: Element | undefined): string | null => {
-        const c = desc(e, "srgbClr")?.getAttribute("val");
-        return c && /^[0-9a-f]{6}$/i.test(c) ? `#${c}` : null;
-    };
-
-    const container = el("div", "slides");
+    const {buildDeck, SLIDE_W} = await import("./pptx.js");
+    const deck = buildDeck(files, (d, type) => blobUrl(d, type));
+    const container = deck.container;
+    const slideEls = deck.slides;
     root.append(container);
-    const slideEls: HTMLElement[] = [];
-
-    for (const [i, sp] of slidePaths.entries()) {
-        const doc = xml(sp)!;
-        const rels = relsOf(sp);
-        const layoutPath = [...rels.values()].find((p) => p.includes("slideLayouts/"));
-        const layoutBoxes = layoutPath ? placeholderBoxes(layoutPath) : new Map<string, Box>();
-        const masterPath = layoutPath ? [...relsOf(layoutPath).values()].find((p) => p.includes("slideMasters/")) : undefined;
-        const masterBoxes = masterPath ? placeholderBoxes(masterPath) : new Map<string, Box>();
-
-        const slide = el("div", "slide");
-        slide.style.width = `${SLIDE_W}px`;
-        slide.style.height = `${slideH}px`;
-        const bg = color(desc(doc.documentElement, "bg"));
-        if (bg) slide.style.background = bg;
-        const flow = el("div", "flow");
-
-        const place = (node: HTMLElement, b: Box | null, group: (b: Box) => Box) => {
-            if (!b) {
-                flow.append(node);
-                return;
-            }
-            const g = group(b);
-            node.style.left = `${(g.x / EMU_PER_PX) * scale}px`;
-            node.style.top = `${(g.y / EMU_PER_PX) * scale}px`;
-            node.style.width = `${(g.w / EMU_PER_PX) * scale}px`;
-            node.style.height = `${(g.h / EMU_PER_PX) * scale}px`;
-            slide.append(node);
-        };
-
-        const textBody = (body: Element, type: string): HTMLElement => {
-            const box = el("div", "shp");
-            const anchor = desc(body, "bodyPr")?.getAttribute("anchor");
-            box.style.justifyContent = anchor === "ctr" ? "center" : anchor === "b" ? "flex-end" : "flex-start";
-            box.style.padding = `${4 * scale}px ${8 * scale}px`;
-            const title = type === "title" || type === "ctrTitle";
-            for (const p of kids(body, "p")) {
-                const para = el("p");
-                const algn = kid(p, "pPr")?.getAttribute("algn");
-                para.style.textAlign = algn === "ctr" ? "center" : algn === "r" ? "right" : algn === "just" ? "justify" : "left";
-                const lvl = Number(kid(p, "pPr")?.getAttribute("lvl") ?? 0);
-                const bullet = !title && type === "body" && !kid(kid(p, "pPr"), "buNone");
-                let size = 0;
-                let any = false;
-                for (const r of [...p.children]) {
-                    if (r.localName === "br") {
-                        para.append(el("br"));
-                        continue;
-                    }
-                    if (r.localName !== "r" && r.localName !== "fld") continue;
-                    const t = kid(r, "t")?.textContent ?? "";
-                    if (!t) continue;
-                    any = true;
-                    const rPr = kid(r, "rPr");
-                    const span = el("span", undefined, t);
-                    const s = Number(rPr?.getAttribute("sz") ?? 0) / 100;
-                    if (s) size = Math.max(size, s);
-                    if (rPr?.getAttribute("b") === "1") span.style.fontWeight = "700";
-                    if (rPr?.getAttribute("i") === "1") span.style.fontStyle = "italic";
-                    if (rPr?.getAttribute("u") && rPr.getAttribute("u") !== "none") span.style.textDecoration = "underline";
-                    const c = color(kid(rPr, "solidFill"));
-                    if (c) span.style.color = c;
-                    if (s) span.style.fontSize = `${s * (96 / 72) * scale}px`;
-                    para.append(span);
-                }
-                if (!any && !para.childNodes.length) {
-                    para.append("\u00a0");
-                }
-                const base = size || (title ? (type === "ctrTitle" ? 44 : 36) : 20);
-                para.style.fontSize = `${base * (96 / 72) * scale}px`;
-                if (title) para.style.fontWeight = para.style.fontWeight || "600";
-                if (bullet && any) {
-                    para.style.paddingLeft = `${(1 + lvl) * 18 * scale}px`;
-                    para.prepend("• ");
-                }
-                box.append(para);
-            }
-            return box;
-        };
-
-        const walk = (tree: Element, group: (b: Box) => Box): void => {
-            for (const shape of [...tree.children]) {
-                const name = shape.localName;
-                if (name === "sp") {
-                    const body = kid(shape, "txBody");
-                    const k = phKey(shape);
-                    const b = xfrmOf(shape) ?? (k ? (layoutBoxes.get(k) ?? layoutBoxes.get(`${k.split(":")[0]}:`) ?? masterBoxes.get(k) ?? masterBoxes.get(`${k.split(":")[0]}:`) ?? null) : null);
-                    const fill = color(kid(kid(shape, "spPr"), "solidFill"));
-                    if (body) {
-                        const node = textBody(body, phType(shape));
-                        if (fill) node.style.background = fill;
-                        place(node, b, group);
-                    } else if (fill && b) {
-                        const node = el("div", "shp");
-                        node.style.background = fill;
-                        place(node, b, group);
-                    }
-                } else if (name === "pic") {
-                    const rid = desc(shape, "blip")?.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed");
-                    const target = rid ? rels.get(rid) : undefined;
-                    const ext = target?.split(".").pop()?.toLowerCase() ?? "";
-                    const node = el("div", "shp");
-                    if (target && files[target] && MIME[ext]) {
-                        const img = el("img");
-                        img.alt = "";
-                        img.src = blobUrl(files[target] as Uint8Array<ArrayBuffer>, MIME[ext]!);
-                        node.append(img);
-                    }
-                    place(node, xfrmOf(shape), group);
-                } else if (name === "graphicFrame") {
-                    const tbl = desc(shape, "tbl");
-                    if (!tbl) continue;
-                    const node = el("div", "shp");
-                    const table = el("table");
-                    table.style.fontSize = `${14 * (96 / 72) * scale}px`;
-                    for (const tr of kids(tbl, "tr")) {
-                        const row = el("tr");
-                        for (const tc of kids(tr, "tc")) row.append(el("td", undefined, [...tc.getElementsByTagNameNS("*", "t")].map((t) => t.textContent).join(" ")));
-                        table.append(row);
-                    }
-                    node.append(table);
-                    place(node, xfrmOf(shape), group);
-                } else if (name === "grpSp") {
-                    const gx = desc(kid(shape, "grpSpPr"), "xfrm");
-                    const off = kid(gx, "off");
-                    const ext = kid(gx, "ext");
-                    const chOff = kid(gx, "chOff");
-                    const chExt = kid(gx, "chExt");
-                    if (off && ext && chOff && chExt && Number(chExt.getAttribute("cx")) && Number(chExt.getAttribute("cy"))) {
-                        const sx = Number(ext.getAttribute("cx")) / Number(chExt.getAttribute("cx"));
-                        const sy = Number(ext.getAttribute("cy")) / Number(chExt.getAttribute("cy"));
-                        const inner = (b: Box): Box =>
-                            group({
-                                x: Number(off.getAttribute("x")) + (b.x - Number(chOff.getAttribute("x"))) * sx,
-                                y: Number(off.getAttribute("y")) + (b.y - Number(chOff.getAttribute("y"))) * sy,
-                                w: b.w * sx,
-                                h: b.h * sy,
-                            });
-                        walk(shape, inner);
-                    } else {
-                        walk(shape, group);
-                    }
-                }
-            }
-        };
-        const tree = desc(doc.documentElement, "spTree");
-        if (tree) walk(tree, (b) => b);
-        if (flow.childNodes.length) slide.append(flow);
-        container.append(el("div", "slide-label", `Slide ${i + 1}`), slide);
-        slideEls.push(slide);
-    }
     const z = cssZoom(() => container, () => Math.max(0.25, Math.min(3, (root.clientWidth - 56) / SLIDE_W)));
     z.zoom("fit");
     const onScroll = () => {
@@ -719,7 +624,7 @@ const renderPptx = async (_meta: PreviewFileMeta, data: ArrayBuffer): Promise<{r
             destroy: () => root.removeEventListener("scroll", onScroll),
         },
         pages: slideEls.length,
-        note: "Simplified PowerPoint preview: text, pictures and tables only; animations, charts and some formatting are not shown.",
+        note: ["PowerPoint preview: close to the original, but fonts, effects and some layouts may differ; animations and embedded media are not shown.", ...deck.notes].join(" "),
     };
 };
 
@@ -1116,6 +1021,9 @@ window.addEventListener("message", (e: MessageEvent) => {
             break;
         case "find-clear":
             active?.clearFind?.();
+            break;
+        case "markup":
+            active?.markup?.(!!cmd.show);
             break;
     }
 });

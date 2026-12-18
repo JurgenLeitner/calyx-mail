@@ -39,6 +39,7 @@ export const ICONS = {
     chevronRight: svg(`<path d="M9.5 6.5 15 12l-5.5 5.5"/>`),
     chevronUp: svg(`<path d="M6.5 14.5 12 9l5.5 5.5"/>`),
     chevronDown: svg(`<path d="M6.5 9.5 12 15l5.5-5.5"/>`),
+    markup: svg(`<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="M14 8l3 3"/><path d="M13 20h7"/>`),
     search: svg(`<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>`),
     fullscreen: svg(`<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>`),
     external: svg(`<path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>`),

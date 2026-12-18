@@ -83,6 +83,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--c-focus); o
 .btn.primary:hover { background: color-mix(in oklab, var(--c-accent) 88%, var(--c-text)); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--c-text-weak); }
 .btn.ghost:hover { background: var(--c-hover); color: var(--c-text); }
+.btn.toggle[aria-pressed="true"] { background: color-mix(in oklab, var(--c-accent) 16%, transparent); color: var(--c-text); }
 .btn:disabled { opacity: 0.5; pointer-events: none; }
 .btn svg { width: 16px; height: 16px; }
 
