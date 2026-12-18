@@ -30,6 +30,7 @@ npm run test:e2e       # launches the real app with a throw-away profile (public
 npm run icons          # re-render icons from assets/icon.svg
 npm run dist:win       # Windows installer + portable  → release/
 npm run dist:linux     # AppImage + pacman + tar.gz (run on Linux / CI)
+npm run dist:mac       # dmg + zip, arm64 + x64, ad-hoc signed (macOS only; CI)
 node test/e2e/packaged-smoke.mjs   # smoke test of release/*-unpacked
 ```
 
@@ -54,7 +55,7 @@ Environment for development only (ignored in packaged builds):
 * `reference/electronmail` — unmodified ElectronMail history (read-only reference).
   Remote `electronmail-upstream` has its push URL disabled.
 * Releases: bump `package.json` version, update CHANGELOG.md, tag `vX.Y.Z`,
-  push the tag → CI builds Linux packages; build Windows locally
+  push the tag → CI builds Linux and macOS packages and attaches them; build Windows locally
   (`npm run dist:win`) and attach to the GitHub release with `gh release upload`.
 
 ## Maintenance
@@ -76,3 +77,10 @@ Check the Electron breaking-changes page for `WebContentsView`, `session`,
 **Upstream reference**: `git fetch electronmail-upstream` and diff
 `reference/electronmail` to review ElectronMail's handling of new Proton
 behaviour (e.g. entry URLs, UA changes); port ideas, not code.
+
+### Protected refs (public repository)
+`main` cannot be deleted or force-pushed and `v*` tags cannot be deleted or moved
+(GitHub rulesets "Protect main" and "Protect release tags", no bypass). If history
+ever has to be rewritten, switch the ruleset off deliberately and back on afterwards.
+Never re-push an existing tag: the build workflow would rebuild and replace that
+release's packages, breaking its published checksums.

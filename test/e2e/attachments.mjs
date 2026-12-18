@@ -65,6 +65,20 @@ const launch = (extraEnv = {}) =>
         timeout: 60_000,
     });
 
+/** path → size for every file under d (for explaining any growth). */
+const fileSizes = (d, base = d, out = {}) => {
+    if (!fs.existsSync(d)) return out;
+    for (const e of fs.readdirSync(d, {withFileTypes: true})) {
+        const f = path.join(d, e.name);
+        try {
+            if (e.isDirectory()) fileSizes(f, base, out);
+            else out[path.relative(base, f)] = fs.statSync(f).size;
+        } catch {
+            /* vanished */
+        }
+    }
+    return out;
+};
 const dirSize = (d) => {
     let t = 0;
     if (!fs.existsSync(d)) return 0;
@@ -308,6 +322,7 @@ try {
 
     await check("opening and closing previews does not accumulate disk usage", async () => {
         await sleep(1500);
+        const beforeFiles = fileSizes(profile);
         const before = dirSize(profile);
         for (let i = 0; i < 5; i++) {
             const b = viewers(app);
@@ -320,8 +335,17 @@ try {
         await sleep(1500);
         const after = dirSize(profile);
         const growth = after - before;
-        fs.writeFileSync(path.join(out, "viewer-disk-growth.json"), JSON.stringify({before, after, growth, attachmentBytes: big[2].length, cycles: 5}, null, 2));
+        const afterFiles = fileSizes(profile);
+        const changed = Object.entries(afterFiles)
+            .map(([f, size]) => [f, size - (beforeFiles[f] ?? 0)])
+            .filter(([, d]) => d !== 0)
+            .sort((x, y) => y[1] - x[1])
+            .slice(0, 25);
+        fs.writeFileSync(path.join(out, "viewer-disk-growth.json"), JSON.stringify({before, after, growth, attachmentBytes: big[2].length, cycles: 5, changed}, null, 2));
+        if (growth >= 1024 * 1024) console.log("       grew:", JSON.stringify(changed.slice(0, 8)));
         assert.ok(growth < 1024 * 1024, `profile grew by ${growth} bytes after 5 × ${big[2].length}-byte previews`);
+        const paged = Object.keys(fileSizes(profile)).filter((f) => /blob_storage/.test(f));
+        assert.deepEqual(paged, [], "decrypted attachment blobs must not remain paged to disk");
         assert.deepEqual(markerHits(profile), []);
     });
 

@@ -79,13 +79,15 @@ export const shortcutStatus = (): ShortcutStatus => {
         desktop: fs.existsSync(shortcutFile("desktop")),
         launcher: fs.existsSync(shortcutFile("launcher")) || sys !== null,
         launcherManagedBySystem: sys !== null,
-        canManage: app.isPackaged || testDir("CALYX_TEST_DESKTOP_DIR") !== null,
+        // macOS: apps live in /Applications and are kept in the Dock by the user; nothing to create.
+        canManage: process.platform !== "darwin" && (app.isPackaged || testDir("CALYX_TEST_DESKTOP_DIR") !== null),
         platform: process.platform,
     };
 };
 
 export const setShortcut = (kind: ShortcutKind, enabled: boolean): ShortcutStatus => {
     const status = shortcutStatus();
+    if (process.platform === "darwin") throw new Error("On macOS, keep Calyx in the Dock instead.");
     if (!status.canManage) throw new Error("Shortcuts can only be managed in the installed app.");
     if (kind === "launcher" && status.launcherManagedBySystem) return status;
     const file = shortcutFile(kind);

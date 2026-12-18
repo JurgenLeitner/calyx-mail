@@ -14,6 +14,7 @@ import {AttachmentService} from "./attachments.js";
 import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, handleClassicDownload, resolveDownloadFolder, revealFile, saveBytes, TrayController} from "./desktop.js";
 import {canInstallUpdateFromFile, checkForUpdates, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
 import {createLogger, initLogger} from "./logger.js";
+import {installMacMenu} from "./macos.js";
 import {installNetworkPolicy, lockDownShellSession, networkDiagnostics, purifyUserAgent} from "./network.js";
 import {PrefsStore} from "./prefs-store.js";
 import {Presentation} from "./presentation.js";
@@ -80,7 +81,8 @@ if (process.platform === "linux") {
 app.enableSandbox();
 registerPrivilegedSchemes();
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
-Menu.setApplicationMenu(null);
+// Windows/Linux: no menu bar. macOS gets its standard application menu in bootstrap().
+if (process.platform !== "darwin") Menu.setApplicationMenu(null);
 
 if (!app.requestSingleInstanceLock()) {
     app.quit();
@@ -104,6 +106,8 @@ let lastDownload: string | null = null;
 let quitting = false;
 
 const iconPath = (): string => path.join(RESOURCES_ROOT, "icons", "icon.png");
+/** Folder holding the installed app (on macOS the whole Calyx.app bundle). */
+const installDir = (): string => (process.platform === "darwin" ? path.resolve(process.execPath, "..", "..", "..") : path.dirname(process.execPath));
 
 const currentTheme = () => resolveActiveTheme(prefsStore.get(), nativeTheme.shouldUseDarkColors);
 
@@ -185,7 +189,7 @@ async function bootstrap(): Promise<void> {
 
     storage = new StorageManager({
         dataDir,
-        installDir: path.dirname(process.execPath),
+        installDir: installDir(),
         protonSession: () => protonSession,
         shellSession: () => shellSession,
         protonContents: () => mainWindow?.proton.webContents ?? null,
@@ -206,6 +210,17 @@ async function bootstrap(): Promise<void> {
         quit: () => void handleAction("quit"),
     });
     tray.sync(prefsStore.get().tray.enabled);
+
+    if (process.platform === "darwin") {
+        app.setAboutPanelOptions({applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: "GPL-3.0-or-later. Not affiliated with Proton AG."});
+        installMacMenu({
+            about: () => app.showAboutPanel(),
+            settings: () => void handleAction("open-settings"),
+            checkUpdates: () => void handleAction("check-updates"),
+            reload: () => void handleAction("reload"),
+            show: () => mainWindow?.show(),
+        });
+    }
 
     attachments = new AttachmentService({
         dataDir,
@@ -305,6 +320,8 @@ function createMainWindow(): void {
 }
 
 app.on("second-instance", () => mainWindow?.show());
+// macOS: clicking the Dock icon brings the (hidden) window back.
+app.on("activate", () => mainWindow?.show());
 
 app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
@@ -452,7 +469,7 @@ function registerIpc(): void {
         platform: process.platform,
         arch: process.arch,
         dataDir,
-        installDir: path.dirname(process.execPath),
+        installDir: installDir(),
         portable: !!process.env["PORTABLE_EXECUTABLE_DIR"],
         packaged: app.isPackaged,
         canInstallUpdate: canInstallUpdateFromFile(),

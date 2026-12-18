@@ -73,6 +73,8 @@ export class MainWindow {
                 ? {
                       titleBarStyle: "hidden" as const,
                       titleBarOverlay: {...this.overlayColors, height: TITLE_BAR_HEIGHT},
+                      // macOS: centre the traffic lights in Calyx's title bar.
+                      ...(process.platform === "darwin" ? {trafficLightPosition: {x: 14, y: Math.round((TITLE_BAR_HEIGHT - 16) / 2)}} : {}),
                   }
                 : {}),
             webPreferences: {
@@ -179,9 +181,18 @@ export class MainWindow {
         });
         w.on("close", (e) => {
             const prefs = this.deps.prefs.get();
-            if (!this.quitting && prefs.tray.enabled && prefs.tray.closeToTray && this.deps.trayActive()) {
+            // macOS convention: the red button hides the window; Calyx keeps running in
+            // the Dock (click it to come back) until Cmd+Q.
+            const keep = process.platform === "darwin" || (prefs.tray.enabled && prefs.tray.closeToTray && this.deps.trayActive());
+            if (!this.quitting && keep) {
                 e.preventDefault();
-                w.hide();
+                if (w.isFullScreen()) {
+                    // Hiding a full-screen window on macOS leaves an empty Space behind.
+                    w.once("leave-full-screen", () => w.hide());
+                    w.setFullScreen(false);
+                } else {
+                    w.hide();
+                }
             }
         });
         w.webContents.on("before-input-event", (e, input) => this.handleShortcut(e, input));

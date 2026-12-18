@@ -52,3 +52,64 @@ jobs:
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Calyx ${GITHUB_REF_NAME#v}" --notes "See CHANGELOG.md"
           gh release upload "$GITHUB_REF_NAME" release/*.AppImage release/*.pacman release/*.tar.gz release/SHA256SUMS-linux.txt --clobber
+
+  macos:
+    needs: test
+    # Intel runner: GitHub's arm64 macOS pool is often out of capacity. It still
+    # builds and signs the arm64 app; the packaged smoke test runs the x64 one.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Real app on macOS with throw-away synthetic profiles (no sign-in, no mailbox).
+      - name: End-to-end tests
+        run: node test/e2e/run.mjs
+      - name: Attachment viewer tests
+        run: node test/e2e/attachments.mjs
+      - name: Build, sign ad hoc, package (arm64 + x64)
+        run: npm run dist:mac
+        env:
+          ELECTRON_BUILDER_PUBLISH: never
+      - name: Packaged smoke test (runner architecture)
+        run: node test/e2e/packaged-smoke.mjs
+      - name: Signature and architecture check (informational)
+        run: |
+          for a in release/mac/Calyx.app release/mac-arm64/Calyx.app; do
+            echo "== $a"
+            codesign -dv --verbose=2 "$a" 2>&1 | grep -E "Signature|Identifier|Format" || true
+            lipo -archs "$a/Contents/MacOS/Calyx"
+          done
+          spctl --assess --type execute -vv release/mac/Calyx.app 2>&1 || true
+      - name: Checksums
+        run: cd release && shasum -a 256 *.dmg *.zip > SHA256SUMS-mac.txt && cat SHA256SUMS-mac.txt
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: macos-test-screenshots
+          path: |
+            test/.artifacts/*.png
+            test/.artifacts/*.json
+          if-no-files-found: ignore
+          # test/.artifacts is a dot-folder, which upload-artifact skips by default.
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v5
+        with:
+          name: macos-packages
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/SHA256SUMS-mac.txt
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Calyx ${GITHUB_REF_NAME#v}" --notes "See CHANGELOG.md"
+          gh release upload "$GITHUB_REF_NAME" release/*.dmg release/*.zip release/SHA256SUMS-mac.txt --clobber

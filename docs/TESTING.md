@@ -18,6 +18,7 @@ Artifacts (screenshots, JSON reports) go to `test/.artifacts/` (git-ignored).
 
 ### Results — 2026-12-18, Windows 11, attachment viewer branch
 * Unit: 17/17. E2E: 18/18. Attachment viewer: 25/25. Packaged smoke incl. viewer: pass.
+* macOS (GitHub Intel runner, 2026-12-18): unit 17/17, E2E 18/18, viewer 25/25, packaged smoke pass, both apps ad-hoc signed and verified; disk growth 0 B after the blob fix.
 * Disk: profile +972 B after five open/close cycles of a 6 MB attachment.
 
 ## Manual acceptance (owner, signed in, on your own machine)

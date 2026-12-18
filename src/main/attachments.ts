@@ -272,6 +272,7 @@ export class AttachmentService {
             // An ordinary Download click in Proton: save it as before.
             if (result.data) {
                 const bytes = decodeDataUrl(result.data);
+                this.releaseBlob(wc, url);
                 const saved = await this.deps.saveBytes(this.deps.mainWindow(), filename, bytes, prefs.downloads.mode === "ask");
                 if (saved) this.deps.toast({kind: "success", message: `Saved ${path.basename(saved)}`, action: "show-last-download", actionLabel: "Show in folder"});
             } else if (result.error !== "too-large" || total > 0) {
@@ -308,8 +309,20 @@ export class AttachmentService {
                 return;
             }
         }
+        this.releaseBlob(wc, url);
         if (viewer.win.isDestroyed()) return;
         this.loadIntoViewer(viewer, {...meta, size: bytes.length}, bytes, result.pending?.index ?? viewer.state.currentIndex);
+    }
+
+    /**
+     * Proton (file-saver) keeps the decrypted blob alive for ~40 s after a download.
+     * Chromium may page large blobs to disk (Partitions/proton/blob_storage) while
+     * they exist, so release it as soon as Calyx holds the bytes: Chromium then
+     * deletes any paged pieces. Proton's own later revoke becomes a no-op.
+     */
+    private releaseBlob(wc: WebContents, url: string): void {
+        if (wc.isDestroyed()) return;
+        void wc.executeJavaScriptInIsolatedWorld(WORLD, [{code: `URL.revokeObjectURL(${JSON.stringify(url)})`}]).catch(() => undefined);
     }
 
     // ------------------------------------------------------------- viewers

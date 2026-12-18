@@ -7,6 +7,7 @@
  */
 
 import {formatSize, RENDER_ORIGIN, type PreviewFileMeta, type RenderCommand, type RenderEvent, type ViewerState, type ViewerTheme} from "../../shared/viewer.js";
+import {localiseTitles} from "../../shared/keys.js";
 import {h} from "../dom.js";
 import {setIcon, type IconName} from "../icons.js";
 
@@ -437,7 +438,9 @@ bridge.on("viewer:key", (p) => {
     }
 });
 
-void invoke<{state: ViewerState; theme: ViewerTheme}>("viewer:init").then(({state: s, theme: t}) => {
+void invoke<{state: ViewerState; theme: ViewerTheme; platform: string}>("viewer:init").then(({state: s, theme: t, platform}) => {
+    document.documentElement.dataset["platform"] = platform;
+    localiseTitles(document, platform);
     applyTheme(t);
     renderHeader();
     void applyState(s);

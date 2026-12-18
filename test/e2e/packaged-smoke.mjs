@@ -8,7 +8,13 @@ import path from "node:path";
 import {chromium} from "playwright-core";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
-const exe = process.platform === "win32" ? path.join(root, "release", "win-unpacked", "Calyx.exe") : path.join(root, "release", "linux-unpacked", "calyx");
+const macApp = process.arch === "arm64" ? "mac-arm64" : "mac";
+const exe =
+    process.platform === "win32"
+        ? path.join(root, "release", "win-unpacked", "Calyx.exe")
+        : process.platform === "darwin"
+          ? path.join(root, "release", macApp, "Calyx.app", "Contents", "MacOS", "Calyx")
+          : path.join(root, "release", "linux-unpacked", "calyx");
 const dataParent = path.join(root, "test", ".profiles", `packaged-${Date.now()}`);
 fs.mkdirSync(dataParent, {recursive: true});
 const out = path.join(root, "test", ".artifacts");

@@ -115,12 +115,16 @@ svg { display: block; }
     padding-inline: var(--s-2);
     /* Leave room for native window controls (Windows / Linux overlay). */
     padding-inline-end: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--s-2));
+    /* macOS: the traffic lights sit on the left; the overlay area starts after them. */
+    padding-inline-start: calc(env(titlebar-area-x, 0px) + var(--s-2));
     background: var(--c-chrome);
     -webkit-app-region: drag;
     z-index: 10;
     transition: background-color var(--t-med) var(--ease);
 }
 :root[data-integrated="false"] .titlebar { -webkit-app-region: no-drag; }
+/* macOS: keep clear of the traffic lights even if the overlay area is not reported. */
+:root[data-platform="darwin"] .titlebar { padding-inline-start: max(calc(env(titlebar-area-x, 0px) + var(--s-2)), 80px); }
 .no-drag { -webkit-app-region: no-drag; }
 
 .tb-left, .tb-right { display: flex; align-items: center; gap: var(--s-1); min-width: 0; }

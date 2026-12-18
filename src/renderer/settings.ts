@@ -3,6 +3,7 @@
 import type {AppInfo, NetworkDiagnostics, ShortcutKind, ShortcutStatus, StorageReport} from "../shared/ipc.js";
 import {STORAGE_ALLOWANCE_PRESETS_MB, type Prefs} from "../shared/prefs.js";
 import {ACCENT_PRESETS, THEMES, THEME_IDS, type ThemeId} from "../shared/themes.js";
+import {platformKeys} from "../shared/keys.js";
 import {action, formatBytes, h, invoke} from "./dom.js";
 import {setIcon, type IconName} from "./icons.js";
 
@@ -163,6 +164,10 @@ export class SettingsPanel {
         );
     }
 
+    private keys(text: string): string {
+        return platformKeys(text, this.info?.platform ?? "");
+    }
+
     private note(text: string, warn = false): HTMLElement {
         return h("div", {class: `note ${warn ? "warn" : ""}`}, icon(warn ? "warning" : "info"), h("div", null, text));
     }
@@ -274,7 +279,7 @@ export class SettingsPanel {
             this.group(
                 "Colour & size",
                 this.row("Accent colour", "Used for selection, links, buttons and focus. Presets adapt to light and dark.", h("div", {class: "swatches"}, swatches, custom)),
-                this.row("Interface size", "Scales the whole mailbox interface. Also Ctrl + / Ctrl − / Ctrl 0.", h("div", {class: "row-control"}, scale, scaleLabel)),
+                this.row("Interface size", this.keys("Scales the whole mailbox interface. Also Ctrl + / Ctrl − / Ctrl 0."), h("div", {class: "row-control"}, scale, scaleLabel)),
                 this.row("Reduce motion", "Turn off animations and transitions.", this.toggle("reduce-motion", a.reduceMotion, (v) => void this.set({appearance: {reduceMotion: v}}))),
             ),
             this.note("Tip: if you use a dark Calyx theme, also choose a dark theme in Proton's own Settings → Appearance so Proton can adapt e-mail content for dark mode. Calyx never alters message contents itself."),
@@ -288,7 +293,7 @@ export class SettingsPanel {
             ...this.header("Mailbox layout", "Fine-tune how the folder sidebar, message list and reading pane look. Column/row layout and conversation grouping are Proton settings and stay in Proton's Settings → Appearance."),
             this.group(
                 "Layout",
-                this.row("Folder sidebar", "Hide the folder sidebar to give the list and reading pane more room. Ctrl+Shift+B.", this.toggle("sidebar", !l.sidebarCollapsed, (v) => void this.set({layout: {sidebarCollapsed: !v}}))),
+                this.row("Folder sidebar", this.keys("Hide the folder sidebar to give the list and reading pane more room. Ctrl+Shift+B."), this.toggle("sidebar", !l.sidebarCollapsed, (v) => void this.set({layout: {sidebarCollapsed: !v}}))),
                 this.row("Reading width", "Maximum width of the message reading area on wide screens.", this.segmented("reading", [["narrow", "Narrow"], ["comfortable", "Comfortable"], ["full", "Full"]], l.readingWidth, (v) => void this.set({layout: {readingWidth: v}}))),
                 this.row("Density", "Spacing of folders and messages.", this.segmented("density", [["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]], a.density, (v) => void this.set({appearance: {density: v}}))),
             ),
@@ -307,7 +312,7 @@ export class SettingsPanel {
                 ),
                 this.row(
                     "Safe mode",
-                    "Show Proton's standard interface with no Calyx styling — use this if anything ever looks wrong. Ctrl+Alt+Shift+S.",
+                    this.keys("Show Proton's standard interface with no Calyx styling — use this if anything ever looks wrong. Ctrl+Alt+Shift+S."),
                     h("button", {class: "btn", on: {click: () => void action(this.info.safeMode ? "exit-safe-mode" : "enter-safe-mode").then(() => this.open())}}, this.info.safeMode ? "Leave safe mode" : "Enter safe mode"),
                 ),
             ),
@@ -330,19 +335,27 @@ export class SettingsPanel {
     private windowPage(): Node[] {
         const t = this.prefs.tray;
         const linux = this.info.platform === "linux";
+        const mac = this.info.platform === "darwin";
         return [
             ...this.header("Window & startup", "Desktop integration. Calyx runs no background services of its own."),
-            this.group(
-                "Tray",
-                this.row("Show tray icon", "Quick access to Calyx from the system tray.", this.toggle("tray", t.enabled, (v) => void this.set({tray: {enabled: v}}))),
-                this.row("Keep running in the tray when closed", "Closing the window hides it instead of quitting.", this.toggle("close-tray", t.closeToTray, (v) => void this.set({tray: {closeToTray: v}}), !t.enabled)),
-                this.row("Minimise to the tray", "Minimising hides the window from the taskbar; click the tray icon to bring it back.", this.toggle("min-tray", t.minimizeToTray, (v) => void this.set({tray: {minimizeToTray: v}}), !t.enabled)),
-            ),
+            mac
+                ? this.group(
+                      "Menu bar",
+                      this.row("Show icon in the menu bar", "Quick access to Calyx from the menu bar.", this.toggle("tray", t.enabled, (v) => void this.set({tray: {enabled: v}}))),
+                      this.row("Closing the window", "Calyx keeps running in the Dock when you close its window, like Mail. Quit with ⌘Q.", null),
+                      this.row("Minimise to the menu bar", "Minimising hides the window instead of putting it in the Dock; click the menu-bar icon or the Dock icon to bring it back.", this.toggle("min-tray", t.minimizeToTray, (v) => void this.set({tray: {minimizeToTray: v}}), !t.enabled)),
+                  )
+                : this.group(
+                      "Tray",
+                      this.row("Show tray icon", "Quick access to Calyx from the system tray.", this.toggle("tray", t.enabled, (v) => void this.set({tray: {enabled: v}}))),
+                      this.row("Keep running in the tray when closed", "Closing the window hides it instead of quitting.", this.toggle("close-tray", t.closeToTray, (v) => void this.set({tray: {closeToTray: v}}), !t.enabled)),
+                      this.row("Minimise to the tray", "Minimising hides the window from the taskbar; click the tray icon to bring it back.", this.toggle("min-tray", t.minimizeToTray, (v) => void this.set({tray: {minimizeToTray: v}}), !t.enabled)),
+                  ),
             this.shortcutsGroup(),
             this.group(
                 "Startup",
                 this.row("Launch at login", this.info.packaged ? "Start Calyx when you sign in to your computer." : "Available in the installed app only.", this.toggle("login", this.prefs.startup.launchAtLogin, (v) => void this.set({startup: {launchAtLogin: v}}), !this.info.packaged)),
-                this.row("Start hidden in the tray", "When launched at login, start minimised to the tray.", this.toggle("start-min", t.startMinimized, (v) => void this.set({tray: {startMinimized: v}}), !t.enabled)),
+                this.row(mac ? "Start hidden" : "Start hidden in the tray", mac ? "When launched at login, start without showing the window." : "When launched at login, start minimised to the tray.", this.toggle("start-min", t.startMinimized, (v) => void this.set({tray: {startMinimized: v}}), !t.enabled)),
             ),
             linux
                 ? this.group(
@@ -363,6 +376,13 @@ export class SettingsPanel {
             return this.group("Shortcuts", this.row("Checking shortcuts…", null, null));
         }
         const win = s.platform === "win32";
+        if (s.platform === "darwin") {
+            return this.group(
+                "Dock & Applications",
+                this.row("Applications folder", "Drag Calyx from the opened disk image into Applications to install it.", null),
+                this.row("Dock", "While Calyx is open, Control-click its Dock icon and choose Options → Keep in Dock.", null),
+            );
+        }
         const change = (kind: ShortcutKind, on: boolean) =>
             void invoke<ShortcutStatus>("shortcuts:set", kind, on)
                 .then((r) => {
@@ -646,7 +666,7 @@ export class SettingsPanel {
                     h("li", null, "Proton's own authentication, end-to-end encryption, HTML sanitisation and remote-content protection are used unchanged."),
                     h("li", null, "The Proton page runs sandboxed with context isolation, no Node.js and no preload script; Calyx only adds CSS."),
                     h("li", null, "Navigation is restricted to mail.proton.me, account.proton.me and verify.proton.me; other links open in your default browser."),
-                    h("li", null, "Camera, microphone, location and device access are denied. Cookies are encrypted with the OS keyring (DPAPI / Secret Service)."),
+                    h("li", null, "Camera, microphone, location and device access are denied. Cookies are encrypted with the OS keyring (Windows DPAPI, macOS Keychain or Linux Secret Service)."),
                     h("li", null, "Crash dumps are never uploaded and are deleted at every start."),
                 ),
             ),
@@ -658,14 +678,14 @@ export class SettingsPanel {
     private about(): Node[] {
         const i = this.info;
         const sc: Array<[string, string]> = [
-            ["Settings", "Ctrl ,"],
-            ["Toggle folder sidebar", "Ctrl Shift B"],
-            ["Switch light / dark", "Ctrl Shift L"],
-            ["Reload Proton", "Ctrl R"],
-            ["Interface size", "Ctrl +  /  Ctrl −  /  Ctrl 0"],
-            ["Back", "Alt ←"],
-            ["Full screen", "F11"],
-            ["Safe mode", "Ctrl Alt Shift S"],
+            ["Settings", this.keys("Ctrl ,")],
+            ["Toggle folder sidebar", this.keys("Ctrl Shift B")],
+            ["Switch light / dark", this.keys("Ctrl Shift L")],
+            ["Reload Proton", this.keys("Ctrl R")],
+            ["Interface size", this.keys("Ctrl +  /  Ctrl −  /  Ctrl 0")],
+            ["Back", this.keys("Alt ←")],
+            ["Full screen", this.info?.platform === "darwin" ? "F11 or ⌃ ⌘ F" : "F11"],
+            ["Safe mode", this.keys("Ctrl Alt Shift S")],
             ["Proton's own shortcuts", "Enable in Proton Settings → Shortcuts"],
         ];
         return [

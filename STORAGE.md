@@ -73,8 +73,14 @@ so the allowance is a **managed soft limit**, not a guaranteed hard limit:
   LUKS) if that matters to you.
 * Deleted temporary files are unlinked, not overwritten; on SSDs overwriting would
   not be reliable anyway.
-* Chromium may keep large blobs in its own temporary blob storage while they exist;
-  they are released when the page drops them and are not kept across restarts.
+* **Chromium blob paging.** When memory is tight, Chromium may write parts of large
+  in-page blobs to `Partitions/proton/blob_storage` while they exist. Proton's
+  download helper keeps the decrypted blob for about 40 s; Calyx releases it as soon
+  as it has copied the bytes, which makes Chromium delete those pieces at once, and
+  clears the folder at every start. Found on GitHub's macOS test machines (2–3 MB
+  left after five 6 MB previews); after the fix the profile grew by 0 bytes there.
+  Pieces may still exist for the second or so between Proton decrypting and Calyx
+  copying.
 * Apps you open a file in (*Open in another app*) and files you download are outside
   Calyx's control: those apps may keep recent-file lists, thumbnails or caches.
 

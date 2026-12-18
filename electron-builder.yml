@@ -54,6 +54,27 @@ nsis:
 portable:
   artifactName: Calyx-Portable-${version}.${ext}
 
+mac:
+  # Built on macOS only (GitHub Actions): see scripts/build-mac.mjs, which packs the
+  # app, signs it ad hoc (no Apple Developer ID; Gatekeeper asks once) and then
+  # makes the disk image and zip from the signed app.
+  target:
+    - dmg
+    - zip
+  icon: build/icon.png
+  category: public.app-category.productivity
+  identity: null
+  hardenedRuntime: false
+  minimumSystemVersion: "12.0"
+  darkModeSupport: true
+  extendInfo:
+    NSHumanReadableCopyright: "GPL-3.0-or-later. Not affiliated with Proton AG."
+  artifactName: Calyx-${version}-mac-${arch}.${ext}
+
+dmg:
+  artifactName: Calyx-${version}-mac-${arch}.${ext}
+  writeUpdateInfo: false
+
 linux:
   target:
     - AppImage
