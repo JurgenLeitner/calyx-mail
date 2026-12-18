@@ -115,11 +115,30 @@ Developer account. No hardened runtime and no extra entitlements are requested.
 
 ## Updates
 
-There is no background update check or download. *Check for updates* opens the
-releases page in your browser. *Install update from file* (installed Windows build
-only) accepts a file named `Calyx-Setup-x.y.z.exe` with a newer version, verifies
-it against `SHA256SUMS-windows.txt` when that file sits beside it, asks for
-confirmation and only then runs it.
+There is no background update check or download. Only when you choose
+*Check for updates* does Calyx contact GitHub:
+
+* It asks `api.github.com` for the latest regular release of this repository
+  (pre-releases are ignored), using a separate in-memory session with no cookies
+  and no cache, and a generic `Calyx-Updater` user agent. Nothing about your
+  account, mailbox or computer is sent; GitHub sees your IP address, as it would
+  if you opened the releases page in a browser.
+* If the release is newer, Calyx says so and asks before downloading anything.
+  It accepts only files attached to that release of this repository, picks the
+  one for your system (installer, portable, AppImage, pacman/tar.gz or Mac disk
+  image) and downloads it to your Downloads folder (portable and AppImage: next
+  to the current file).
+* The download must match the SHA-256 listed in the release's `SHA256SUMS-*.txt`;
+  otherwise it is deleted and nothing runs. Both come from the same GitHub
+  release over HTTPS, so this guards against damaged or swapped downloads, not
+  against a compromised GitHub account. Calyx builds are not code-signed.
+* Calyx asks again before closing and starting the normal installer (or the new
+  version, or the disk image on macOS; Linux packages are left for you to install).
+
+*Install update from file* (installed Windows build only) remains for offline
+use: it accepts a file named `Calyx-Setup-x.y.z.exe` with a newer version,
+verifies it against `SHA256SUMS-windows.txt` when that file sits beside it, asks
+for confirmation and only then runs it.
 
 ## What Calyx does *not* protect against
 

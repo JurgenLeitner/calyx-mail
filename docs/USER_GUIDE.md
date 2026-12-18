@@ -85,10 +85,19 @@ click the tray icon to bring it back), launch at login, and **add or remove the
 desktop and Start-menu shortcuts**. Windows does not let apps pin themselves to
 the taskbar: start Calyx, right-click its taskbar button and choose *Pin to taskbar*.
 
-The tray menu and *Settings → About* have **Check for updates…** (opens the
-releases page) and, on the installed Windows version, **Install update from file…**:
-pick the downloaded `Calyx-Setup-x.y.z.exe` (keep `SHA256SUMS-windows.txt` beside it
-to have it verified); Calyx closes and the installer runs.
+The tray menu, the macOS Calyx menu and *Settings → About* have **Check for
+updates…**. Calyx asks GitHub for the newest release (only when you click) and, if
+there is one, shows what's new and offers **Download and install**: it downloads
+the right file for your computer, checks it against the published SHA-256
+checksum and then, after you confirm, closes and starts the normal installer.
+Portable and AppImage copies get the new file next to the old one and start it;
+on macOS the disk image opens so you can drag Calyx into Applications; Linux
+packages are downloaded for you to install. If GitHub can't be reached, Calyx
+offers to open the releases page instead.
+
+Without internet access, the installed Windows version also has **Install update
+from file…**: pick a downloaded `Calyx-Setup-x.y.z.exe` (keep
+`SHA256SUMS-windows.txt` beside it to have it verified).
 
 ## Notifications
 Allow notifications in *Settings → Notifications* and in Proton when it asks.

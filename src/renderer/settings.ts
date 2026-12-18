@@ -737,13 +737,13 @@ export class SettingsPanel {
                 "Updates",
                 this.row(
                     "Check for updates",
-                    "Opens the Calyx releases page in your browser. Calyx never checks for updates in the background.",
-                    h("button", {class: "btn", on: {click: () => void action("check-updates")}}, "Open releases page"),
+                    "Asks GitHub for the newest Calyx release and, if there is one, downloads it, checks it against the published checksum and starts the installer. Only when you click; Calyx never checks in the background.",
+                    h("button", {class: "btn", on: {click: () => void action("check-updates")}}, "Check now"),
                 ),
                 i.canInstallUpdate
                     ? this.row(
                           "Install update from file",
-                          "Choose a Calyx-Setup file you downloaded. If SHA256SUMS-windows.txt is in the same folder, the installer is verified first.",
+                          "For offline use: choose a Calyx-Setup file you downloaded yourself. If SHA256SUMS-windows.txt is in the same folder, the installer is verified first.",
                           h("button", {class: "btn", on: {click: () => void action("install-update")}}, "Choose installer…"),
                       )
                     : h("span"),

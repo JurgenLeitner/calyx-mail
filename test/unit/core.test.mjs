@@ -153,7 +153,8 @@ test("preload allow-list matches the shared IPC contract", () => {
 });
 
 test("update helpers parse installer names and compare versions", () => {
-    const {installerVersion, isNewerVersion} = require(path.join(dist, "main", "integration.js"));
+    const {installerVersion} = require(path.join(dist, "main", "integration.js"));
+    const {isNewerVersion} = require(path.join(dist, "main", "updater.js"));
     assert.equal(installerVersion("C:\\Downloads\\Calyx-Setup-1.2.3.exe"), "1.2.3");
     assert.equal(installerVersion("Calyx-Portable-1.2.3.exe"), null);
     assert.equal(installerVersion("evil.exe"), null);
@@ -161,6 +162,43 @@ test("update helpers parse installer names and compare versions", () => {
     assert.equal(isNewerVersion("1.10.0", "1.9.9"), true);
     assert.equal(isNewerVersion("1.0.1", "1.0.1"), false);
     assert.equal(isNewerVersion("0.9.9", "1.0.0"), false);
+    assert.equal(isNewerVersion("1.2.0", "1.2.0-beta.2"), true, "a release replaces its betas");
+    assert.equal(isNewerVersion("1.2.0-beta.2", "1.2.0"), false);
+    assert.equal(isNewerVersion("1.2.0-beta.10", "1.2.0-beta.9"), true);
+    assert.equal(isNewerVersion("garbage", "1.0.0"), false);
+});
+
+test("updater: release parsing, checksums and package choice", () => {
+    const u = require(path.join(dist, "main", "updater.js"));
+    const base = "https://github.com/JurgenLeitner/calyx-mail/releases/download/v1.3.0/";
+    const rel = u.parseRelease({
+        tag_name: "v1.3.0",
+        body: "notes",
+        assets: [
+            {name: "Calyx-Setup-1.3.0.exe", browser_download_url: base + "Calyx-Setup-1.3.0.exe", size: 10},
+            {name: "evil.exe", browser_download_url: "https://example.com/evil.exe", size: 10},
+            {name: "../x.exe", browser_download_url: base + "../x.exe", size: 10},
+        ],
+    });
+    assert.equal(rel.version, "1.3.0");
+    assert.deepEqual(rel.assets.map((a) => a.name), ["Calyx-Setup-1.3.0.exe"], "only this repository's release files are accepted");
+    assert.equal(u.parseRelease({tag_name: "v1.3.0", prerelease: true, assets: []}), null);
+    assert.equal(u.parseRelease({tag_name: "latest", assets: []}), null);
+
+    const sums = u.parseSums(`${"a".repeat(64)} *Calyx-Setup-1.3.0.exe\r\n${"B".repeat(64)}  Calyx-1.3.0-mac-arm64.dmg\nnonsense`);
+    assert.equal(sums.get("Calyx-Setup-1.3.0.exe"), "a".repeat(64));
+    assert.equal(sums.get("Calyx-1.3.0-mac-arm64.dmg"), "b".repeat(64));
+    assert.equal(sums.size, 2);
+
+    const env = {platform: "win32", arch: "x64", portable: false, appImage: false, execPath: "C:\\Calyx\\Calyx.exe"};
+    assert.equal(u.choosePlan("1.3.0", env).file, "Calyx-Setup-1.3.0.exe");
+    assert.equal(u.choosePlan("1.3.0", {...env, portable: true}).file, "Calyx-Portable-1.3.0.exe");
+    assert.equal(u.choosePlan("1.3.0", {...env, platform: "darwin", arch: "arm64"}).file, "Calyx-1.3.0-mac-arm64.dmg");
+    assert.equal(u.choosePlan("1.3.0", {...env, platform: "darwin", arch: "x64"}).sums, "SHA256SUMS-mac.txt");
+    assert.equal(u.choosePlan("1.3.0", {...env, platform: "linux", appImage: true}).file, "Calyx-1.3.0-x86_64.AppImage");
+    assert.equal(u.choosePlan("1.3.0", {...env, platform: "linux", execPath: "/opt/Calyx/calyx"}).file, "calyx-1.3.0-x64.pacman");
+    assert.equal(u.choosePlan("1.3.0", {...env, platform: "linux", execPath: "/home/u/Calyx/calyx"}).file, "Calyx-1.3.0-x64.tar.gz");
+    assert.equal(u.choosePlan("1.3.0", {...env, platform: "linux", arch: "arm64"}), null);
 });
 
 test("viewer file rules: kinds, dangerous types and safe names", () => {
