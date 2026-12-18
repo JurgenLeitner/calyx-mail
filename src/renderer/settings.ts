@@ -305,6 +305,38 @@ export class SettingsPanel {
                 this.row("Unread messages", "How unread messages stand out.", this.segmented("unread", [["bold", "Bold"], ["accent", "Accent bar"], ["tint", "Tinted"]], a.unreadStyle, (v) => void this.set({appearance: {unreadStyle: v}}))),
                 this.row("Read messages", "Soften messages you have already read.", this.segmented("read", [["muted", "Muted"], ["plain", "Plain"]], a.readStyle, (v) => void this.set({appearance: {readStyle: v}}))),
             ),
+            ...(this.info.platform === "darwin"
+                ? []
+                : [
+                      this.group(
+                          "Mailbox extras",
+                          this.row(
+                              "Dates in the message list",
+                              "Show the actual date instead of “Yesterday” or the day of the week. Today's messages keep their time. Works when Proton is set to English.",
+                              this.segmented("list-dates", [["actual", "Actual dates"], ["proton", "Proton style"]], l.listDates, (v) => void this.set({layout: {listDates: v}})),
+                          ),
+                          this.row("Labels before folders", "In the folder sidebar, show Labels and then Folders right below Starred.", this.toggle("labels-first", l.labelsFirst, (v) => void this.set({layout: {labelsFirst: v}}))),
+                          this.row(
+                              "Open messages in a window",
+                              "Double-click a message in the list to open it in a window of its own. Each window runs its own copy of Proton (about 200–300 MB while open).",
+                              this.toggle("dblclick", l.doubleClickWindow, (v) => void this.set({layout: {doubleClickWindow: v}})),
+                          ),
+                          this.row(
+                              "Wider column separator",
+                              "Drag the line between the message list and the reading pane further in both directions than Proton allows. Double-click the line to go back to Proton's width.",
+                              this.toggle("wide-resize", l.wideResize, (v) => void this.set({layout: {wideResize: v, listRatio: v ? l.listRatio : null}})),
+                          ),
+                          this.row("Hide upgrade offers", "Hide Proton's upgrade and offer button in the top bar.", this.toggle("hide-upsell", l.hideUpsell, (v) => void this.set({layout: {hideUpsell: v}}))),
+                      ),
+                  ]),
+            this.group(
+                "Proton settings",
+                this.row(
+                    "Proton Mail settings",
+                    "Filters, signatures, addresses, your account and other Proton settings. Opens in your web browser; you may need to sign in there.",
+                    h("button", {class: "btn", on: {click: () => void action("open-proton-settings")}}, "Open in browser"),
+                ),
+            ),
             this.group(
                 "Compatibility",
                 this.row(

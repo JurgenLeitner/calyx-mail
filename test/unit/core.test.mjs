@@ -235,3 +235,51 @@ test("preview temp files are classified and the viewer preload allow-list is nar
     for (const ch of ["viewer:init", "viewer:file", "viewer:download", "viewer:open-external", "viewer:open-link"]) assert.ok(pre.includes(`"${ch}"`), ch);
     assert.ok(!/prefs:|app:action|storage:/.test(pre), "viewer preload must not expose shell channels");
 });
+
+test("mailbox extras: on for Windows/Linux, only the settings gear is removed on macOS", () => {
+    const p = prefs.defaultPrefs();
+    for (const platform of ["win32", "linux"]) {
+        const x = prefs.mailboxExtras(p, platform);
+        assert.deepEqual(x, {listDates: true, labelsFirst: true, hideUpsell: true, doubleClickWindow: true, wideResize: true});
+        const layout = css.buildLayoutCss(p, platform);
+        assert.match(layout, /cta:/);
+        assert.match(layout, /toggle-labels/);
+        assert.match(layout, /data-calyx-date/);
+        assert.match(layout, /--calyx-list-width/);
+        // The only generated content is Calyx's own date label; nothing is loaded.
+        assert.deepEqual(layout.match(/content\s*:[^;]+/g), ["content: attr(data-calyx-date)"]);
+        assert.doesNotMatch(layout, /url\(|@import/);
+    }
+    const mac = css.buildLayoutCss(p, "darwin");
+    assert.doesNotMatch(mac, /cta:|toggle-labels|data-calyx|calyx-list-width/);
+    assert.ok(Object.values(prefs.mailboxExtras(p, "darwin")).every((v) => v === false));
+    // The gear is hidden everywhere (base layer).
+    assert.match(css.buildBaseCss(p), /settings-drawer-app-button:settings-icon/);
+
+    p.layout.listDates = "proton";
+    p.layout.labelsFirst = false;
+    p.layout.hideUpsell = false;
+    p.layout.wideResize = false;
+    assert.doesNotMatch(css.buildLayoutCss(p, "win32"), /cta:|toggle-labels|data-calyx|calyx-list-width/);
+});
+
+test("mailbox prefs are sanitised", () => {
+    const p = prefs.sanitizePrefs({layout: {listDates: "weird", labelsFirst: "yes", listRatio: 5, hideUpsell: false}});
+    assert.equal(p.layout.listDates, "actual");
+    assert.equal(p.layout.labelsFirst, true);
+    assert.equal(p.layout.listRatio, 0.9);
+    assert.equal(p.layout.hideUpsell, false);
+    assert.equal(prefs.sanitizePrefs({layout: {listRatio: "0.4"}}).layout.listRatio, null);
+});
+
+test("message window URL is built only from a valid label and message ID", () => {
+    const {readerUrl} = require(path.join(dist, "main", "mailbox.js"));
+    const id = "aB3_dE-fGh1jK2lM==";
+    assert.equal(readerUrl("/u/0/inbox", id), `https://mail.proton.me/u/0/inbox/${id}`);
+    assert.equal(readerUrl("/u/1/inbox/otherID12345", id), `https://mail.proton.me/u/1/inbox/${id}`);
+    assert.equal(readerUrl("/inbox", id), `https://mail.proton.me/inbox/${id}`);
+    assert.equal(readerUrl("/u/0/inbox", "../../evil"), null);
+    assert.equal(readerUrl("/u/0/", id), null);
+    assert.equal(readerUrl("/u/0/in box", id), null);
+    assert.equal(readerUrl(null, id), null);
+});

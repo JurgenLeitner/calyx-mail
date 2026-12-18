@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0 — 2026-12-18
+
+### Added (Windows and Linux; each can be switched off in Settings → Mailbox layout)
+- **Actual dates** in the message list instead of "Yesterday" or weekday names.
+- **Labels, then Folders, right below Starred** in the folder sidebar.
+- **Double-click a message** to open it in a window of its own.
+- **Wider column separator**: the list can be narrower (240 px) or wider (up to
+  the reading pane's 320 px) than Proton allows; double-click the line to reset.
+- Proton's **upgrade / offer button** in the top bar is hidden.
+
+### Changed
+- Proton's **settings gear** in the top bar is no longer shown (all platforms; it was
+  easy to confuse with Calyx's settings). **Settings → Mailbox layout → Proton Mail
+  settings** opens Proton's settings in your browser instead.
+- Settings now always opens on Appearance (the tray's About item still opens About).
+- The top bar keeps its right-hand spacing now that the gear is gone.
+- On macOS only the gear change applies.
+
 ## 1.2.1 — 2026-12-18
 
 ### Changed

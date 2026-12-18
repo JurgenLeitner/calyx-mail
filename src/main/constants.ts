@@ -41,6 +41,9 @@ export const UI_ENTRY = `${UI_ORIGIN}/renderer/index.html`;
 
 export const TITLE_BAR_HEIGHT = 40;
 
+/** Proton's own settings (account app), opened in the user's browser from Calyx Settings. */
+export const PROTON_SETTINGS_URL = "https://account.proton.me/mail";
+
 /** Fallback when the in-app update check cannot complete (see updater.ts). */
 export const RELEASES_URL = "https://github.com/JurgenLeitner/calyx-mail/releases/latest";
 

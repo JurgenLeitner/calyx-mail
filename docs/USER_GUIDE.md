@@ -36,6 +36,24 @@ F forward, E archive, ↑/↓ navigate, …) work once enabled in Proton's
 accent colour, interface size, reduce motion.
 **Settings → Mailbox layout**: folder sidebar, reading width, density,
 selected/unread/read message styles, layout refinements, safe mode.
+
+*Mailbox extras* (Windows and Linux; each can be switched off):
+* **Actual dates** in the message list instead of "Yesterday" or the day of the
+  week; today's messages keep their time. Works when Proton is set to English.
+* **Labels before folders**: in the folder sidebar, Labels and then Folders come
+  right below Starred.
+* **Open messages in a window**: double-click a message in the list. Each window
+  runs its own copy of Proton (about 200–300 MB while open) and closes itself if
+  the message is moved or deleted.
+* **Wider column separator**: drag the line between list and reading pane further
+  than Proton allows (list from 240 px; the reading pane keeps at least 320 px).
+  Double-click the line to return to Proton's width.
+* **Hide upgrade offers** in the top bar.
+
+Proton's own settings gear is not shown in Calyx (it was easy to confuse with
+Calyx's). Use **Proton Mail settings → Open in browser** on the same page for
+filters, signatures, addresses and your account; you may need to sign in there.
+On macOS only the gear is removed; the rest keeps Proton's behaviour.
 For column vs. row layout and conversation grouping use Proton's
 *Settings → Appearance* (they sync to your Proton account).
 

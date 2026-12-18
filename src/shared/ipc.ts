@@ -45,6 +45,7 @@ export const APP_ACTIONS = [
     "show-last-download",
     "check-updates",
     "install-update",
+    "open-proton-settings",
     "quit",
 ] as const;
 export type AppAction = (typeof APP_ACTIONS)[number];

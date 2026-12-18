@@ -91,11 +91,18 @@ upstream reference (unmodified, licence intact).
 |---|---|---|---|
 | Tokens | `shared/proton-css.ts` `buildTokenCss` | Colours, accent scale, list states, surfaces — via Proton's own variables | Very low |
 | Base | `buildBaseCss` | Sign-in background, hide Proton AI entry points (optional) | Low |
-| Layout | `buildLayoutCss` | Collapsible folder sidebar | Low |
+| Base | | Hide Proton's settings gear (all platforms) | Low |
+| Layout | `buildLayoutCss` | Collapsible folder sidebar; Windows/Linux: upgrade button hidden, Labels/Folders order (flex `order`), date labels, list width | Low–medium (Proton markup) |
 | Refinements | `resources/proton/refinements.css` | Density, nav shape, unread/selected markers, reading width, radii | Medium — auto-disabled if anchors vanish |
 
 Safe mode removes all layers. The layout probe runs in an isolated world and
 only checks for the presence of a few class names; it never reads content.
+
+The mailbox helper (`main/mailbox.ts`, isolated world 1004, Windows/Linux) derives
+short date labels from Proton's `<time datetime>`, opens a message window on
+double-click (`data-element-id`) and takes over the list separator (Proton clamps
+the list to 360 px … 50 %; Calyx allows 240 px … width − 320 px via a CSS variable).
+It reports to the main process through prefixed console messages.
 
 ### Attachment viewer
 
@@ -132,6 +139,7 @@ security model is exactly the one Proton ships.
 | 2026-12-18 | Minimise to tray (option), tray update items, desktop/Start-menu shortcuts managed in Settings; installer shortcut page | User request; Windows cannot pin to the taskbar programmatically, so guidance only |
 | 2026-12-18 | Updates: manual check (opens releases page) and install-from-file with SHA-256 check; no background updater | Private repository; no background network activity |
 | 2026-12-18 | In-app updater (`src/main/updater.ts`): on click only, reads the latest release from the GitHub API, downloads the matching package, verifies SHA-256, starts the installer; own in-memory session; no electron-updater, no background checks | Repository is public now; owner wants the standard installer instead of a browser page; keeps the no-background-traffic rule |
+| 2026-12-18 | Mailbox extras (Windows/Linux): actual list dates, Labels before Folders, wider separator, double-click message window, upgrade button hidden; Proton gear hidden everywhere, link to Proton settings in the browser | Owner request; macOS keeps Proton behaviour (owner request). Dates and double-click need a script, kept in an isolated world with no content access beyond dates and IDs |
 | 2026-12-18 | Attachment viewer: capture Proton's decrypted blob via isolated world 1003, keep in memory, render in sandboxed window + cross-origin sandboxed iframe with bundled pdf.js / docx-preview / SheetJS / fflate | Local-only processing, Proton's own decryption, no persistent cache; Proton's preview stays available (setting) |
 | 2026-12-18 | Simplified home-made PPTX renderer instead of a library | No maintained, script-free PPTX renderer fit for a sandbox; text, pictures and tables are enough for preview |
 | 2026-12-18 | macOS build via GitHub Actions; ad-hoc codesign after fuses, no notarisation | No Apple Developer account; free CI on the public repo; signature still covers the whole bundle |
