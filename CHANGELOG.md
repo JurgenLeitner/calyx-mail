@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 — 2026-12-18
 
 ### Fixed
 - Attachments in a message opened in its own window now open in the Calyx viewer
