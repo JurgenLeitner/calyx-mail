@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-17 — v1.0.0_
+_Last updated: 2026-12-18 — v1.0.1_
 
 ## Where things are
 
@@ -20,7 +20,7 @@ _Last updated: 2026-12-17 — v1.0.0_
 | M2 Visual redesign | ✅ (signed-in mailbox look to be verified by owner) | Design system, 6 themes, shell, settings, token + refinement layers, AI hiding, sign-in fixes |
 | M3 Storage & desktop | ✅ | Cache cap, monitoring, cleanup, crash-dump removal, notifications, badge, tray, shortcuts, downloads, autostart |
 | M4 Testing & hardening | ✅ automated / ⏳ manual | Unit 14/14, E2E 15/15, packaged smoke pass; signed-in checklist in docs/TESTING.md pending (owner) |
-| M5 Packaging & release | ✅ | Windows NSIS + portable built locally and smoke-tested; Linux AppImage/pacman/tar.gz built and unit-tested on GitHub Actions (Ubuntu); v1.0.0 released |
+| M5 Packaging & release | ✅ | Windows NSIS + portable built locally and smoke-tested; Linux AppImage/pacman/tar.gz built and unit-tested on GitHub Actions (Ubuntu); v1.0.0 released; v1.0.1 (Settings refresh fix) released |
 
 ## Key technical decisions
 

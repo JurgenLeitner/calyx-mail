@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 — 2026-12-18
 
 ### Fixed
 - Settings no longer show stale values (for example the Mode control) after the theme or safe mode is changed from the title bar or a shortcut while Settings is open.
