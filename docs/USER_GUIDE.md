@@ -49,10 +49,46 @@ which uses a lot of disk space; it is off by default. To use it: Calyx
 *Settings → Storage → Allow a local content-search index*, then enable
 *Search message content* in Proton's settings.
 
-## Attachments & downloads
-Attachments download only when you click them. By default you are asked where
-to save; or choose a fixed folder in *Settings → Downloads*. Files are never
-opened automatically.
+## Attachments
+Click an attachment in an open e-mail to preview it in its own window. Each
+preview can be moved, resized, maximised, minimised and closed on its own, and
+several can be open at once. The paperclip button lists the e-mail's other
+attachments to switch between them.
+
+Shown on your computer, without uploading anything: **PDF**, **Word** (.docx),
+**Excel** (.xlsx/.xls/.ods; values, no macros), **PowerPoint** (.pptx; simplified),
+**images**, **text**, **CSV**, **audio**, **video**, **HTML** (no scripts, no remote
+images) and the **contents list of archives** (.zip, .tar, .gz).
+
+| In the viewer | Keys |
+|---|---|
+| Find in document | Ctrl F · next F3 / Enter · previous Shift F3 |
+| Zoom | Ctrl + / Ctrl − / Ctrl 0 (fit) |
+| Pages | Page Up / Page Down, or type a page number |
+| Download | Ctrl S |
+| Full screen | F11 · leave with Esc |
+| Close | Ctrl W |
+
+The preview is held in memory only and released when you close it. Nothing is
+saved unless you press **Download** and choose where. Files Calyx can't show
+offer *Download* or *Open in another app* (with a warning that the other app may
+keep its own copies); programs and installers are never opened.
+
+*Settings → Attachments*: turn the viewer off to use Proton's built-in preview,
+make Proton's Download buttons open the viewer too, and choose whether to be
+asked where to save or use a fixed folder.
+
+## Tray, shortcuts and updates
+*Settings → Window & startup*: show the tray icon, keep running in the tray when
+closed, **minimise to the tray** (the window leaves the taskbar when minimised;
+click the tray icon to bring it back), launch at login, and **add or remove the
+desktop and Start-menu shortcuts**. Windows does not let apps pin themselves to
+the taskbar: start Calyx, right-click its taskbar button and choose *Pin to taskbar*.
+
+The tray menu and *Settings → About* have **Check for updates…** (opens the
+releases page) and, on the installed Windows version, **Install update from file…**:
+pick the downloaded `Calyx-Setup-x.y.z.exe` (keep `SHA256SUMS-windows.txt` beside it
+to have it verified); Calyx closes and the installer runs.
 
 ## Notifications
 Allow notifications in *Settings → Notifications* and in Proton when it asks.
@@ -61,7 +97,8 @@ closed, enable the tray and *Keep running in the tray when closed*.
 
 ## Storage
 *Settings → Storage* shows usage against your allowance and lets you clear
-cache, temporary files, Proton's local databases and logs, or reset everything.
+cache, temporary files, attachment previews, Proton's local databases and logs,
+or reset everything.
 
 ## If something looks wrong
 1. Click reload (Ctrl R).

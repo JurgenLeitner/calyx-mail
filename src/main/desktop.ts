@@ -5,9 +5,10 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {app, dialog, Menu, nativeImage, shell, Tray, type Session} from "electron";
+import {app, dialog, Menu, nativeImage, shell, Tray, type BrowserWindow, type DownloadItem} from "electron";
 
 import type {Prefs} from "../shared/prefs.js";
+import {cleanFileName} from "../shared/viewer.js";
 import {APP_NAME} from "./constants.js";
 import {createLogger} from "./logger.js";
 
@@ -113,17 +114,17 @@ const uniquePath = (folder: string, filename: string): string => {
 };
 
 /**
- * Attachments are downloaded only when the user clicks download in Proton.
- * Files go straight to the user's chosen location — never into the app data
- * directory — and are never opened automatically.
+ * A download the attachment viewer did not take (for example a non-attachment
+ * file, or when the in-memory path is unavailable). Files go straight to the
+ * user's chosen location — never into the app data directory — and are never
+ * opened automatically.
  */
-export const installDownloadHandler = (
-    session: Session,
-    prefs: () => Prefs,
+export const handleClassicDownload = (
+    item: DownloadItem,
+    p: Prefs,
     notify: (result: {ok: boolean; file: string | null; name: string}) => void,
 ): void => {
-    session.on("will-download", (_e, item) => {
-        const p = prefs();
+    {
         const name = item.getFilename();
         if (p.downloads.mode === "ask") {
             item.setSaveDialogOptions({
@@ -143,7 +144,41 @@ export const installDownloadHandler = (
             if (state === "completed") notify({ok: true, file: item.getSavePath(), name: path.basename(item.getSavePath())});
             else if (state === "interrupted") notify({ok: false, file: null, name});
         });
-    });
+    }
+};
+
+/**
+ * Write attachment bytes the user chose to download. `ask` shows a save dialog
+ * (the user confirms the destination); otherwise the configured folder is used.
+ * Returns the saved path, or null if cancelled.
+ */
+export const saveBytes = async (parent: BrowserWindow | null, rawName: string, data: Buffer, ask: boolean, p: Prefs): Promise<string | null> => {
+    const name = cleanFileName(rawName);
+    const folder = resolveDownloadFolder(p);
+    let target: string | null = null;
+    const testDir = !app.isPackaged ? process.env["CALYX_TEST_SAVE_DIR"] : undefined;
+    if (testDir) {
+        // Automated tests: no dialog, write into the throw-away test folder.
+        fs.mkdirSync(testDir, {recursive: true});
+        target = uniquePath(testDir, name);
+    } else if (ask) {
+        const options = {title: "Save attachment", defaultPath: path.join(folder, name), properties: ["createDirectory", "showOverwriteConfirmation"] as Array<"createDirectory" | "showOverwriteConfirmation">};
+        const r = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options);
+        target = r.canceled || !r.filePath ? null : r.filePath;
+    } else {
+        fs.mkdirSync(folder, {recursive: true});
+        target = uniquePath(folder, name);
+    }
+    if (!target) return null;
+    const partial = `${target}.calyx-partial`;
+    try {
+        await fs.promises.writeFile(partial, data);
+        await fs.promises.rename(partial, target);
+    } catch (e) {
+        fs.rmSync(partial, {force: true});
+        throw e;
+    }
+    return target;
 };
 
 export const chooseFolder = async (parent: Electron.BrowserWindow, current: string): Promise<string | null> => {

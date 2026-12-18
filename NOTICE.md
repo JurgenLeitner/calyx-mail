@@ -31,4 +31,11 @@ project and is not affiliated with or endorsed by Proton AG.
   `@fontsource-variable/inter`.
 - **Electron / Chromium** — see `LICENSE.electron.txt` and `LICENSES.chromium.html`
   shipped alongside the application.
+- **Attachment viewer libraries**, bundled unmodified in `dist/ui/vendor/`, each with its licence file:
+  - **PDF.js** (pdfjs-dist 6.5.438) — © Mozilla Foundation, Apache License 2.0.
+  - **docx-preview** 0.4.1 — © Volodymyr Baydalka, Apache License 2.0.
+  - **JSZip** 3.x — © Stuart Knightley and contributors, dual MIT / GPL-3.0 (used under MIT).
+  - **SheetJS Community Edition** 0.20.3 — © SheetJS LLC, Apache License 2.0
+    (from the official SheetJS distribution).
+  - **fflate** 0.8.4 — © Arjun Barrett, MIT.
 - Calyx icons and app icon are original work for this project.

@@ -90,6 +90,16 @@ cards with rows · storage meter + legend · toasts · status screens (offline,
 error, crashed). All are styled only through the tokens above
 (`src/renderer/shell.css`) — no hard-coded colours outside the token block.
 
+## Attachment viewer
+
+Same tokens as the shell (theme follows the app, light/dark). Toolbar: file icon,
+name and "type · size", page field, zoom − / % / + / fit, find, full screen,
+*Open in app*, primary *Download*. A side list shows the other attachments of the
+same e-mail (toggled with the paperclip). Notice bar for format limitations
+(e.g. simplified PowerPoint). Unsupported and blocked files show a card with the
+file facts, the reason and the available actions. Documents sit on the page
+surface with a soft shadow; spreadsheets use a sticky header row/column and sheet tabs.
+
 ## Proton integration points
 
 Only these Proton hooks are used. If Proton renames one, only the

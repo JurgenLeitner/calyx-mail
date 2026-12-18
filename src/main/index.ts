@@ -10,7 +10,8 @@ import {APP_ACTIONS, STORAGE_CLEAR_KINDS, type AppAction, type AppInfo, type She
 import {httpCacheBudgetMB, type Prefs} from "../shared/prefs.js";
 import {resolveActiveTheme, shellVariables} from "../shared/proton-css.js";
 import {APP_ID, APP_NAME, PROTON_PARTITION, RESOURCES_ROOT, UI_ORIGIN} from "./constants.js";
-import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, installDownloadHandler, resolveDownloadFolder, revealFile, TrayController} from "./desktop.js";
+import {AttachmentService} from "./attachments.js";
+import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, handleClassicDownload, resolveDownloadFolder, revealFile, saveBytes, TrayController} from "./desktop.js";
 import {canInstallUpdateFromFile, checkForUpdates, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
 import {createLogger, initLogger} from "./logger.js";
 import {installNetworkPolicy, lockDownShellSession, networkDiagnostics, purifyUserAgent} from "./network.js";
@@ -98,6 +99,7 @@ let protonSession: Session;
 let presentation: Presentation;
 let storage: StorageManager;
 let tray: TrayController;
+let attachments: AttachmentService;
 let lastDownload: string | null = null;
 let quitting = false;
 
@@ -119,6 +121,8 @@ const syncNativeTheme = (prefs: Prefs): void => {
 };
 
 const applyAppearance = async (): Promise<void> => {
+    attachments?.pushTheme();
+    attachments?.refreshClickHandler();
     if (!mainWindow) return;
     mainWindow.pushTheme(shellTheme());
     await presentation.apply(mainWindow.proton.webContents);
@@ -186,6 +190,8 @@ async function bootstrap(): Promise<void> {
         shellSession: () => shellSession,
         protonContents: () => mainWindow?.proton.webContents ?? null,
         prefs: () => prefsStore.get(),
+        previews: () => attachments.stats(),
+        clearPreviews: () => attachments.clearUnusedTemp(),
     });
 
     tray = new TrayController(iconPath(), {
@@ -201,18 +207,40 @@ async function bootstrap(): Promise<void> {
     });
     tray.sync(prefsStore.get().tray.enabled);
 
-    installDownloadHandler(
-        protonSession,
-        () => prefsStore.get(),
-        ({ok, file, name}) => {
-            if (ok && file) {
-                lastDownload = file;
-                mainWindow?.toast({kind: "success", message: `Saved ${name}`, action: "show-last-download", actionLabel: "Show in folder"});
-            } else {
-                mainWindow?.toast({kind: "error", message: `Download of ${name} did not complete.`});
+    attachments = new AttachmentService({
+        dataDir,
+        prefs: () => prefsStore.get(),
+        protonContents: () => mainWindow?.proton.webContents ?? null,
+        theme: () => {
+            const t = shellTheme();
+            return {mode: t.mode, vars: t.vars};
+        },
+        iconPath: process.platform === "linux" ? iconPath() : undefined,
+        safeMode: () => safeMode,
+        mainWindow: () => mainWindow?.win ?? null,
+        toast: (t) => mainWindow?.toast(t),
+        classicDownload: (item) =>
+            handleClassicDownload(item, prefsStore.get(), ({ok, file, name}) => {
+                if (ok && file) {
+                    lastDownload = file;
+                    mainWindow?.toast({kind: "success", message: `Saved ${name}`, action: "show-last-download", actionLabel: "Show in folder"});
+                } else {
+                    mainWindow?.toast({kind: "error", message: `Download of ${name} did not complete.`});
+                }
+            }),
+        saveBytes: async (parent, name, data, ask) => {
+            try {
+                const saved = await saveBytes(parent, name, data, ask, prefsStore.get());
+                if (saved) lastDownload = saved;
+                return saved;
+            } catch (e) {
+                log.warn("save failed", (e as Error).message);
+                dialog.showErrorBox(APP_NAME, `The file could not be saved: ${(e as Error).message}`);
+                return null;
             }
         },
-    );
+    });
+    attachments.install(protonSession);
 
     registerIpc();
     createMainWindow();
@@ -232,6 +260,7 @@ async function bootstrap(): Promise<void> {
             void applyAppearance();
         }
         if (next.tray.enabled !== prev.tray.enabled) tray.sync(next.tray.enabled);
+        if (next.attachments.openOnClick !== prev.attachments.openOnClick) attachments.refreshClickHandler();
         if (next.startup.launchAtLogin !== prev.startup.launchAtLogin) applyLaunchAtLogin(next.startup.launchAtLogin);
         if (next.privacy.spellcheck !== prev.privacy.spellcheck) protonSession.setSpellCheckerEnabled(next.privacy.spellcheck);
         if (next.notifications.unreadBadge !== prev.notifications.unreadBadge && mainWindow) {
@@ -250,6 +279,7 @@ async function bootstrap(): Promise<void> {
         });
     }, 8_000);
     storage.startMonitoring((warning) => mainWindow?.setState({storageWarning: warning}));
+    setInterval(() => attachments.retryPendingDeletes(), 60_000);
 }
 
 function createMainWindow(): void {
@@ -265,9 +295,12 @@ function createMainWindow(): void {
         trayActive: () => tray.active,
     });
     presentation.attach(mainWindow.proton.webContents);
+    attachments.attachToProton(mainWindow.proton.webContents);
     mainWindow.proton.webContents.on("did-create-window", (child) => presentation.attach(child.webContents));
     mainWindow.win.on("closed", () => {
         mainWindow = null;
+        // Viewers belong to the mailbox window; closing it (quit) closes them too.
+        attachments?.closeAll();
     });
 }
 
@@ -276,6 +309,9 @@ app.on("second-instance", () => mainWindow?.show());
 app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
 });
+
+// Normal shutdown: close viewers and delete every temporary preview file.
+app.on("will-quit", () => attachments?.shutdown());
 
 app.on("before-quit", (e) => {
     mainWindow?.markQuitting();

@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-18 — v1.0.1_
+_Last updated: 2026-12-18 — v1.0.1 + unreleased (tray/shortcuts/updates, attachment viewer)_
 
 ## Where things are
 
@@ -20,6 +20,8 @@ _Last updated: 2026-12-18 — v1.0.1_
 | M2 Visual redesign | ✅ (signed-in mailbox look to be verified by owner) | Design system, 6 themes, shell, settings, token + refinement layers, AI hiding, sign-in fixes |
 | M3 Storage & desktop | ✅ | Cache cap, monitoring, cleanup, crash-dump removal, notifications, badge, tray, shortcuts, downloads, autostart |
 | M4 Testing & hardening | ✅ automated / ⏳ manual | Unit 14/14, E2E 15/15, packaged smoke pass; signed-in checklist in docs/TESTING.md pending (owner) |
+| M6 Desktop integration | ✅ automated / ⏳ manual | Minimise to tray, tray update items, shortcuts in Settings, installer shortcut page (compiled; install run by owner) |
+| M7 Attachment viewer | ✅ automated / ⏳ manual | In-memory capture via Proton's own decryption; sandboxed viewer windows; 25 e2e checks incl. disk use, crash and shutdown cleanup; signed-in check by owner |
 | M5 Packaging & release | ✅ | Windows NSIS + portable built locally and smoke-tested; Linux AppImage/pacman/tar.gz built and unit-tested on GitHub Actions (Ubuntu); v1.0.0 released; v1.0.1 (Settings refresh fix) released |
 
 ## Key technical decisions
@@ -59,11 +61,15 @@ HTTP cache capped from the allowance; shader cache disabled; cookie encryption f
   click does not raise the window on some Linux compositors, use the tray.
 * Builds are not code-signed (SmartScreen warning on first run).
 * Installed size (~310 MB) is dominated by Electron/Chromium.
+* Attachment capture relies on Proton's attachment list markup (`data-testid="attachment-item…"`) and its file-saver download; if Proton changes it, clicks fall back to Proton's own preview. Verified against Proton's source and synthetic markup, not yet against the signed-in mailbox.
+* PowerPoint preview is simplified (text, pictures, tables); legacy .doc/.ppt are not previewed.
+* Taskbar pinning cannot be automated on Windows (guidance shown instead).
+* No forensic-erasure guarantee for temporary data; see STORAGE.md → Attachment previews.
 * Windows unread badge shows the count of the *current* folder (from Proton's title).
 
 ## Next steps
 
-1. Owner: run docs/TESTING.md manual checklist signed in; record storage numbers in STORAGE.md.
+1. Owner: run docs/TESTING.md manual checklist signed in (incl. the attachment-viewer section); record storage numbers in STORAGE.md.
 2. Owner: install on Omarchy/Hyprland from the pacman package; verify Wayland, tray, notifications.
 3. Tune `resources/proton/refinements.css` against the real signed-in mailbox (screenshots welcome).
 4. Optional: `mailto:` handler registration; Ctrl+F find-in-page for the open message.

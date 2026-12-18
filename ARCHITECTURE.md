@@ -97,6 +97,17 @@ upstream reference (unmodified, licence intact).
 Safe mode removes all layers. The layout probe runs in an isolated world and
 only checks for the presence of a few class names; it never reads content.
 
+### Attachment viewer
+
+```
+Proton page (main world)            isolated world 1003            main process                  viewer window (calyx-preview session, in memory)
+click attachment ──────────────────▶ intercept, press Proton's ──▶ will-download: cancel,  ──▶ calyx://viewer  (toolbar, preload calyxViewer)
+Proton decrypts → blob: URL          Download                      read blob → Buffer            └ iframe calyx://render (sandboxed, other origin)
+                                     fetch(blob) → base64 ────────▶ keep in memory                  pdf.js · docx-preview · SheetJS · fflate · text/CSV
+```
+Code: `src/main/attachments.ts`, `src/preload/viewer.ts`, `src/renderer/viewer/`,
+`src/renderer/render/`, shared rules in `src/shared/viewer.ts`.
+
 ### Why no preload in the Proton page
 
 Everything Calyx needs from the page is available without code in it: the
@@ -118,3 +129,7 @@ security model is exactly the one Proton ships.
 | 2026-12-17 | GPU shader disk cache disabled | Saves ~10 MB with negligible cost |
 | 2026-12-17 | Linux spell-check opt-in | Chromium fetches dictionaries from Google on Linux |
 | 2026-12-17 | GPL-3.0-or-later | Compatible with ElectronMail and Proton WebClients licences |
+| 2026-12-18 | Minimise to tray (option), tray update items, desktop/Start-menu shortcuts managed in Settings; installer shortcut page | User request; Windows cannot pin to the taskbar programmatically, so guidance only |
+| 2026-12-18 | Updates: manual check (opens releases page) and install-from-file with SHA-256 check; no background updater | Private repository; no background network activity |
+| 2026-12-18 | Attachment viewer: capture Proton's decrypted blob via isolated world 1003, keep in memory, render in sandboxed window + cross-origin sandboxed iframe with bundled pdf.js / docx-preview / SheetJS / fflate | Local-only processing, Proton's own decryption, no persistent cache; Proton's preview stays available (setting) |
+| 2026-12-18 | Simplified home-made PPTX renderer instead of a library | No maintained, script-free PPTX renderer fit for a sandbox; text, pictures and tables are enough for preview |

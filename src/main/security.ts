@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {app, protocol, shell, type Session, type WebContents} from "electron";
 
-import {IN_APP_HOSTS, UI_HOST, UI_ORIGIN, UI_ROOT, UI_SCHEME} from "./constants.js";
+import {IN_APP_HOSTS, UI_ROOT, UI_SCHEME} from "./constants.js";
 import {createLogger} from "./logger.js";
 
 const log = createLogger("security");
@@ -17,11 +17,12 @@ export const devToolsAllowed = (): boolean => !app.isPackaged || process.argv.in
 /** Must run before app "ready". */
 export const registerPrivilegedSchemes = (): void => {
     protocol.registerSchemesAsPrivileged([
-        {scheme: UI_SCHEME, privileges: {standard: true, secure: true, supportFetchAPI: false, corsEnabled: false, stream: false}},
+        // supportFetchAPI lets the attachment renderer fetch its own bundled font/cmap data; each page's CSP still decides what it may fetch.
+        {scheme: UI_SCHEME, privileges: {standard: true, secure: true, supportFetchAPI: true, corsEnabled: false, stream: false}},
     ]);
 };
 
-const UI_CSP = [
+const SHELL_CSP = [
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self'",
@@ -36,9 +37,55 @@ const UI_CSP = [
     "frame-ancestors 'none'",
 ].join("; ");
 
+/** Attachment viewer window chrome (toolbar). Embeds only the render frame. */
+const VIEWER_CSP = [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'none'",
+    "media-src 'none'",
+    "object-src 'none'",
+    "frame-src calyx://render",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+].join("; ");
+
+/**
+ * Isolated render frame for attachment contents (separate origin from the viewer chrome,
+ * no access to the viewer's bridge). Only bundled scripts run; documents cannot load
+ * anything remote, and the preview session additionally blocks all network access.
+ */
+const RENDER_CSP = [
+    "default-src 'none'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "worker-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src blob:",
+    "font-src 'self' data: blob:",
+    "connect-src 'self' blob: data:",
+    "frame-src 'self' about:",
+    "child-src 'self' about:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors calyx://viewer",
+].join("; ");
+
+const HOST_CSP: Record<string, string> = {app: SHELL_CSP, viewer: VIEWER_CSP, render: RENDER_CSP};
+
 const MIME: Record<string, string> = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".wasm": "application/wasm",
+    ".bcmap": "application/octet-stream",
+    ".pfb": "application/octet-stream",
+    ".ttf": "font/ttf",
+    ".icc": "application/octet-stream",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
@@ -46,13 +93,17 @@ const MIME: Record<string, string> = {
     ".json": "application/json",
 };
 
-/** Serve the bundled shell UI from dist/ui over calyx://app/ with a strict CSP. */
-export const registerUiProtocol = (session: Session): void => {
+/**
+ * Serve bundled UI files from dist/ui over calyx://<host>/ with a strict, per-host CSP.
+ * The shell session serves only "app"; the attachment-viewer session only "viewer" and "render".
+ */
+export const registerUiProtocol = (session: Session, hosts: ReadonlyArray<"app" | "viewer" | "render"> = ["app"]): void => {
     const root = path.resolve(UI_ROOT);
+    const allowed = new Set<string>(hosts);
     session.protocol.handle(UI_SCHEME, async (request) => {
         try {
             const url = new URL(request.url);
-            if (url.host !== UI_HOST || request.method !== "GET") return new Response(null, {status: 404});
+            if (!allowed.has(url.host) || request.method !== "GET") return new Response(null, {status: 404});
             const rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
             const file = path.resolve(root, rel);
             if (!file.startsWith(root + path.sep)) return new Response(null, {status: 403});
@@ -63,10 +114,11 @@ export const registerUiProtocol = (session: Session): void => {
                 status: 200,
                 headers: {
                     "content-type": type,
-                    "content-security-policy": UI_CSP,
+                    "content-security-policy": HOST_CSP[url.host] ?? SHELL_CSP,
                     "x-content-type-options": "nosniff",
                     "cross-origin-opener-policy": "same-origin",
                     "referrer-policy": "no-referrer",
+                    "cache-control": "no-store",
                 },
             });
         } catch {
@@ -101,9 +153,11 @@ export const isInAppProtonUrl = (raw: string): boolean => {
     }
 };
 
+/** Any bundled Calyx page (shell, attachment viewer, render frame). */
 export const isUiUrl = (raw: string): boolean => {
     try {
-        return new URL(raw).origin === UI_ORIGIN;
+        const u = new URL(raw);
+        return u.protocol === `${UI_SCHEME}:` && ["app", "viewer", "render"].includes(u.host);
     } catch {
         return false;
     }

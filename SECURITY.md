@@ -65,6 +65,54 @@ On Linux without a running keyring, Chromium falls back to a static key for
 cookie encryption; install/enable `gnome-keyring` or KWallet (Omarchy ships
 `gnome-keyring`) for real protection.
 
+## Attachment viewer
+
+Attachments are retrieved and decrypted **only by Proton's own code**, only when
+you click one. Calyx never talks to Proton's API itself and never sees keys.
+
+* **Capture.** A small script in a separate *isolated world* (1003) of the Proton
+  page — invisible to Proton's and to e-mail content's JavaScript — listens for
+  trusted clicks on Proton's attachment list. Instead of Proton's preview it
+  presses Proton's own *Download* action. Proton decrypts in the page and hands
+  the browser an in-memory `blob:` URL; Calyx cancels that download and reads the
+  blob (again from the isolated world) straight into main-process memory. Nothing
+  is written to disk. A fallback, used only if the blob cannot be read, lets
+  Chromium write it to the private temp folder, reads it back and deletes it at once.
+* **Viewer windows** are ordinary sandboxed `BrowserWindow`s: `contextIsolation`,
+  `sandbox`, no Node, `webSecurity`, no webviews, a narrow preload
+  (`window.calyxViewer`, 8 invoke channels, each checked to come from that viewer's
+  own frame). They use their own **in-memory** session (`calyx-preview`, no
+  persistent cache); it is cleared when the last viewer closes.
+* **Rendering is isolated twice.** The viewer chrome (`calyx://viewer`) has no access
+  to file contents beyond the bytes it is given; the file is drawn in an iframe on a
+  *different origin* (`calyx://render`) with `sandbox="allow-scripts allow-same-origin"`.
+  The file bytes are transferred with `postMessage`.
+* **No network.** The preview session blocks every request except `calyx://viewer`,
+  `calyx://render`, `blob:` and `data:`; CSPs (`VIEWER_CSP`, `RENDER_CSP` in
+  `src/main/security.ts`) repeat that (`connect-src`/`img-src` limited to self, blob, data).
+  The e2e test confirms viewer windows make no network requests.
+* **Nothing executes.** PDF: pdf.js with `isEvalSupported:false`, no scripting, no
+  XFA. Office: values and text only (SheetJS with `bookVBA:false`, docx-preview,
+  a home-made PPTX reader); macros are never run. HTML attachments are sanitised and
+  shown in a script-less sandboxed iframe with a CSP that loads nothing remote.
+  Scripts (`.js`, `.ps1`, `.sh` …) are shown as plain text. Programs and installers
+  (`.exe`, `.msi`, `.lnk`, `.bat`, `.AppImage`, `.iso` …) are never offered for opening.
+* **No permissions** except full screen; downloads and navigation inside viewers are
+  blocked; links in documents ask before opening in your browser (http/https/mailto only).
+* **External apps** are never launched automatically. *Open in another app* asks
+  first, warns that other apps keep their own caches, writes a private copy (0600,
+  in the access-restricted temp folder) and deletes it when the viewer closes.
+* All renderer libraries are bundled (see NOTICE.md); no cloud viewer, conversion
+  service or AI is involved.
+
+## Updates
+
+There is no background update check or download. *Check for updates* opens the
+releases page in your browser. *Install update from file* (installed Windows build
+only) accepts a file named `Calyx-Setup-x.y.z.exe` with a newer version, verifies
+it against `SHA256SUMS-windows.txt` when that file sits beside it, asks for
+confirmation and only then runs it.
+
 ## What Calyx does *not* protect against
 
 * Malware running as your user account (it could read any app's data).

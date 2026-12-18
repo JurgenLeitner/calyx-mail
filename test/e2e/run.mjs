@@ -132,7 +132,7 @@ try {
     await shell.evaluate(() => window.calyx.invoke("app:action", "open-settings"));
     await sleep(800);
     await check("settings panel opens", async () => assert.equal(await shell.locator("#settings").isVisible(), true));
-    const sections = ["Appearance", "Mailbox layout", "Notifications", "Window & startup", "Downloads", "Storage", "Privacy & security", "About"];
+    const sections = ["Appearance", "Mailbox layout", "Notifications", "Window & startup", "Attachments", "Storage", "Privacy & security", "About"];
     for (const [i, label] of sections.entries()) {
         await shell.locator(".nav-item", {hasText: label}).click();
         await sleep(label === "Storage" ? 2500 : 500);

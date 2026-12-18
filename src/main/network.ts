@@ -71,6 +71,13 @@ export const decideRequest = (
 };
 
 export const installNetworkPolicy = (session: Session, policy: Policy): void => {
+    // Attachments are fetched (encrypted) only on request; never keep them in the HTTP disk cache.
+    session.webRequest.onHeadersReceived({urls: ["https://mail.proton.me/api/mail/*/attachments/*"]}, (details, callback) => {
+        const headers = {...(details.responseHeaders ?? {})};
+        for (const k of Object.keys(headers)) if (k.toLowerCase() === "cache-control") delete headers[k];
+        headers["Cache-Control"] = ["no-store"];
+        callback({responseHeaders: headers});
+    });
     session.webRequest.onBeforeRequest({urls: ["<all_urls>"]}, (details, callback) => {
         let host = "";
         try {

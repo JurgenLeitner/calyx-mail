@@ -66,6 +66,56 @@ await proton.screenshot({path: path.join(out, "30-packaged-proton.png")});
 const report = await shell.evaluate(() => window.calyx.invoke("storage:report"));
 fs.writeFileSync(path.join(out, "packaged-storage-report.json"), JSON.stringify(report, null, 2));
 console.log(`  ok   storage after first launch: ${(report.total / 1048576).toFixed(1)} MB data, install ${(report.installSize / 1048576).toFixed(0)} MB`);
+// 3. Attachment viewer: bundled renderers load from the app archive (synthetic PDF only).
+{
+    const {makePdf} = await import("./fixtures.mjs");
+    const pdf = makePdf(["PACKAGEDMARK viewer"]);
+    await proton.goto("https://mail.proton.me/robots.txt");
+    await proton.waitForLoadState("load");
+    await sleep(800);
+    await proton.evaluate((b64) => {
+        document.body.replaceChildren();
+        const footer = document.createElement("div");
+        footer.dataset.testid = "message-attachments";
+        const item = document.createElement("div");
+        item.dataset.testid = "attachment-item";
+        const p = document.createElement("button");
+        p.dataset.testid = "attachment-item:Smoke.pdf--primary-action";
+        p.textContent = "Smoke.pdf";
+        const d = document.createElement("button");
+        d.dataset.testid = "attachment-item:Smoke.pdf--secondary-action";
+        d.onclick = () => {
+            const bin = atob(b64);
+            const u8 = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([u8], {type: "application/pdf"}));
+            a.download = "Smoke.pdf";
+            a.dispatchEvent(new MouseEvent("click"));
+        };
+        item.append(p, d);
+        footer.append(item);
+        document.body.append(footer);
+    }, pdf.toString("base64"));
+    await proton.locator('[data-testid="attachment-item:Smoke.pdf--primary-action"]').click();
+    let viewer;
+    for (let i = 0; i < 40 && !viewer; i++) {
+        viewer = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith("calyx://viewer/"));
+        if (!viewer) await sleep(250);
+    }
+    assert.ok(viewer, "viewer window did not open");
+    let text = "";
+    for (let i = 0; i < 60 && !text.includes("PACKAGEDMARK"); i++) {
+        const frame = viewer.frames().find((f) => f.url().startsWith("calyx://render/"));
+        text = (await frame?.evaluate(() => document.querySelector(".textLayer")?.textContent ?? "").catch(() => "")) ?? "";
+        if (!text.includes("PACKAGEDMARK")) await sleep(250);
+    }
+    assert.match(text, /PACKAGEDMARK viewer/);
+    await viewer.screenshot({path: path.join(out, "31-packaged-viewer.png")});
+    await viewer.close();
+    console.log("  ok   packaged attachment viewer renders a PDF with pdf.js from the app archive");
+}
+
 await browser.close().catch(() => undefined);
 proc.kill();
 await sleep(1500);

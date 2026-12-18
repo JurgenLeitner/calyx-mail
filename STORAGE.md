@@ -28,6 +28,7 @@ never counted and are never stored inside the data folder.
 | IndexedDB (`IndexedDB/https_mail.proton.me_0…`) | Proton keeps small app state here. **Proton's optional "Search message content" index (`ES:<user>:DB`) lives here and can grow to hundreds of MB.** It is off by default in Proton. | Reported separately; detected by database name; clearable. Calyx's "Allow a local content-search index" is **off by default** and you are warned if an index appears while it is off. |
 | Service worker caches | Not used by Proton Mail at the time of writing (0 B measured). | Monitored; cleared with cache. |
 | Temporary files / blob storage | Transient; attachment downloads stream to your chosen folder, not here. | Cleared on demand / next start. |
+| Attachment previews (`Preview Temp/`) | Viewer files are kept **in memory only**. The folder is used only for the rare disk fallback (deleted immediately after reading) and for *Open in another app* copies. | Access-restricted (Windows ACL: you + SYSTEM; 0700 on Linux). Per-viewer copies deleted when the viewer closes, the whole folder at quit and again at every start (crash recovery). Shown in Settings → Storage → *Attachment previews*. |
 | Logs (`logs/`) | Calyx's own sanitised log, ≤ 512 KB. | Clearable. |
 | Crash dumps (`Crashpad/`) | Could contain process memory. | No uploads; **deleted at every start**. |
 | Application updates | Calyx has no auto-updater (no background downloads). | Updates are installed manually from releases. |
@@ -48,6 +49,34 @@ so the allowance is a **managed soft limit**, not a guaranteed hard limit:
 4. If the allowance still cannot be met (normally only because Proton's
    optional content-search index is large), a title-bar chip and a toast explain
    why and link to Storage settings. Sign-in data is never removed automatically.
+
+## Attachment previews
+
+* Retrieved from Proton only when you open one, decrypted by Proton, passed to
+  Calyx as an in-memory blob and held in main-process memory while its viewer is
+  open (up to 200 MB per file). Closing the viewer drops the buffer, revokes all
+  `blob:` URLs and, when no viewers are left, clears the in-memory preview session.
+* Proton's attachment API responses are forced to `Cache-Control: no-store`, so the
+  encrypted attachment is not kept in the HTTP cache either.
+* A permanent copy is made **only** when you press Download and confirm a location
+  (or have chosen a fixed download folder). Files are written as
+  `name.calyx-partial` and renamed when complete.
+* **Measured** (automated, 2026-12-18, Windows 11): opening and closing a 6 MB
+  attachment five times grew the profile by 972 bytes (Chromium bookkeeping); no
+  attachment bytes were found in any profile file afterwards; the temp folder was
+  empty after closing, removed at quit, and removed at the next start after a
+  forced kill.
+
+**Limitations — read this.** Calyx does not and cannot guarantee forensic erasure.
+* The operating system may page memory, including attachment contents, to the
+  page file / swap, or into a hibernation file. Use full-disk encryption (BitLocker,
+  LUKS) if that matters to you.
+* Deleted temporary files are unlinked, not overwritten; on SSDs overwriting would
+  not be reliable anyway.
+* Chromium may keep large blobs in its own temporary blob storage while they exist;
+  they are released when the page drops them and are not kept across restarts.
+* Apps you open a file in (*Open in another app*) and files you download are outside
+  Calyx's control: those apps may keep recent-file lists, thumbnails or caches.
 
 ## Measurements (Windows 11, Electron 45.8.1, 2026-12-17)
 

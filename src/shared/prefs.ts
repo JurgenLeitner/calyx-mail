@@ -54,6 +54,12 @@ export interface Prefs {
     startup: {
         launchAtLogin: boolean;
     };
+    attachments: {
+        /** Clicking an attachment in an open e-mail opens it in the Calyx viewer. */
+        openOnClick: boolean;
+        /** Proton's own Download buttons also open the viewer instead of saving. */
+        downloadsOpenViewer: boolean;
+    };
     downloads: {
         mode: DownloadMode;
         /** Absolute folder used when mode === "folder". Empty = the OS Downloads folder. */
@@ -121,6 +127,10 @@ export const defaultPrefs = (): Prefs => ({
     startup: {
         launchAtLogin: false,
     },
+    attachments: {
+        openOnClick: true,
+        downloadsOpenViewer: false,
+    },
     downloads: {
         mode: "ask",
         folder: "",
@@ -185,6 +195,7 @@ export const sanitizePrefs = (input: unknown): Prefs => {
     const t = section(root["tray"]);
     const s = section(root["startup"]);
     const dl = section(root["downloads"]);
+    const at = section(root["attachments"]);
     const st = section(root["storage"]);
     const p = section(root["privacy"]);
     const w = section(root["window"]);
@@ -223,6 +234,10 @@ export const sanitizePrefs = (input: unknown): Prefs => {
         },
         startup: {
             launchAtLogin: bool(s["launchAtLogin"], d.startup.launchAtLogin),
+        },
+        attachments: {
+            openOnClick: bool(at["openOnClick"], d.attachments.openOnClick),
+            downloadsOpenViewer: bool(at["downloadsOpenViewer"], d.attachments.downloadsOpenViewer),
         },
         downloads: {
             mode: oneOf(dl["mode"], ["ask", "folder"] as const, d.downloads.mode),
