@@ -11,6 +11,7 @@ import {httpCacheBudgetMB, type Prefs} from "../shared/prefs.js";
 import {resolveActiveTheme, shellVariables} from "../shared/proton-css.js";
 import {APP_ID, APP_NAME, PROTON_PARTITION, RESOURCES_ROOT, UI_ORIGIN} from "./constants.js";
 import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, installDownloadHandler, resolveDownloadFolder, revealFile, TrayController} from "./desktop.js";
+import {canInstallUpdateFromFile, checkForUpdates, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
 import {createLogger, initLogger} from "./logger.js";
 import {installNetworkPolicy, lockDownShellSession, networkDiagnostics, purifyUserAgent} from "./network.js";
 import {PrefsStore} from "./prefs-store.js";
@@ -194,6 +195,8 @@ async function bootstrap(): Promise<void> {
             mainWindow?.setState({settingsOpen: true});
         },
         safeMode: () => void handleAction("enter-safe-mode"),
+        checkUpdates: () => void handleAction("check-updates"),
+        installUpdate: canInstallUpdateFromFile() ? () => void handleAction("install-update") : null,
         quit: () => void handleAction("quit"),
     });
     tray.sync(prefsStore.get().tray.enabled);
@@ -259,6 +262,7 @@ function createMainWindow(): void {
         safeMode: () => safeMode,
         onAction: (a) => void handleAction(a as AppAction),
         onUnreadChange: (n) => tray.setUnread(n),
+        trayActive: () => tray.active,
     });
     presentation.attach(mainWindow.proton.webContents);
     mainWindow.proton.webContents.on("did-create-window", (child) => presentation.attach(child.webContents));
@@ -376,6 +380,12 @@ async function handleAction(action: AppAction): Promise<void> {
             app.exit(0);
             break;
         }
+        case "check-updates":
+            checkForUpdates();
+            break;
+        case "install-update":
+            await installUpdateFromFile(mw?.win ?? null);
+            break;
         case "quit":
             app.quit();
             break;
@@ -409,6 +419,7 @@ function registerIpc(): void {
         installDir: path.dirname(process.execPath),
         portable: !!process.env["PORTABLE_EXECUTABLE_DIR"],
         packaged: app.isPackaged,
+        canInstallUpdate: canInstallUpdateFromFile(),
         safeMode,
     }));
     handle("app:action", (action) => {
@@ -423,6 +434,11 @@ function registerIpc(): void {
         return storage.report();
     });
     handle("diag:network", () => networkDiagnostics());
+    handle("shortcuts:status", () => shortcutStatus());
+    handle("shortcuts:set", (kind, enabled) => {
+        if ((kind !== "desktop" && kind !== "launcher") || typeof enabled !== "boolean") throw new Error("bad arguments");
+        return setShortcut(kind, enabled);
+    });
     handle("badge:set", (count, dataUrl) => {
         if (!mainWindow || typeof count !== "number") return;
         const enabled = prefsStore.get().notifications.unreadBadge;

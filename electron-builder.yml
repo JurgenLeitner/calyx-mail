@@ -43,7 +43,8 @@ nsis:
   perMachine: false
   allowElevation: true
   allowToChangeInstallationDirectory: true
-  createDesktopShortcut: true
+  # Desktop shortcut is offered on a page of its own (build/installer.nsh).
+  createDesktopShortcut: false
   createStartMenuShortcut: true
   shortcutName: Calyx
   deleteAppDataOnUninstall: false

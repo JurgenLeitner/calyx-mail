@@ -47,6 +47,8 @@ export interface Prefs {
     tray: {
         enabled: boolean;
         closeToTray: boolean;
+        /** Minimising the window hides it to the tray instead of the taskbar. */
+        minimizeToTray: boolean;
         startMinimized: boolean;
     };
     startup: {
@@ -113,6 +115,7 @@ export const defaultPrefs = (): Prefs => ({
     tray: {
         enabled: true,
         closeToTray: false,
+        minimizeToTray: false,
         startMinimized: false,
     },
     startup: {
@@ -215,6 +218,7 @@ export const sanitizePrefs = (input: unknown): Prefs => {
         tray: {
             enabled: bool(t["enabled"], d.tray.enabled),
             closeToTray: bool(t["closeToTray"], d.tray.closeToTray),
+            minimizeToTray: bool(t["minimizeToTray"], d.tray.minimizeToTray),
             startMinimized: bool(t["startMinimized"], d.tray.startMinimized),
         },
         startup: {

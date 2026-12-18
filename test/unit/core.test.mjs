@@ -151,3 +151,14 @@ test("preload allow-list matches the shared IPC contract", () => {
     for (const ch of ipc.INVOKE_CHANNELS) assert.ok(preload.includes(`"${ch}"`), `preload missing ${ch}`);
     for (const ch of ipc.EVENT_CHANNELS) assert.ok(preload.includes(`"${ch}"`), `preload missing ${ch}`);
 });
+
+test("update helpers parse installer names and compare versions", () => {
+    const {installerVersion, isNewerVersion} = require(path.join(dist, "main", "integration.js"));
+    assert.equal(installerVersion("C:\\Downloads\\Calyx-Setup-1.2.3.exe"), "1.2.3");
+    assert.equal(installerVersion("Calyx-Portable-1.2.3.exe"), null);
+    assert.equal(installerVersion("evil.exe"), null);
+    assert.equal(isNewerVersion("1.0.2", "1.0.1"), true);
+    assert.equal(isNewerVersion("1.10.0", "1.9.9"), true);
+    assert.equal(isNewerVersion("1.0.1", "1.0.1"), false);
+    assert.equal(isNewerVersion("0.9.9", "1.0.0"), false);
+});

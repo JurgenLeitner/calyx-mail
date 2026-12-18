@@ -40,7 +40,14 @@ const evalSettled = async (page, fn) => {
 const app = await electron.launch({
     args: ["."],
     cwd: root,
-    env: {...process.env, CALYX_TEST_PROFILE: profile, CALYX_LOG_LEVEL: "debug"},
+    env: {
+        ...process.env,
+        CALYX_TEST_PROFILE: profile,
+        CALYX_LOG_LEVEL: "debug",
+        // Shortcut tests write into the throw-away profile, never the real desktop or Start menu.
+        CALYX_TEST_DESKTOP_DIR: path.join(profile, "_desktop"),
+        CALYX_TEST_LAUNCHER_DIR: path.join(profile, "_launcher"),
+    },
     timeout: 60_000,
 });
 
@@ -154,6 +161,45 @@ try {
         const before = await shell.evaluate(() => window.calyx.invoke("storage:report"));
         const after = await shell.evaluate(() => window.calyx.invoke("storage:clear", "cache"));
         assert.ok(after.breakdown.httpCache <= before.breakdown.httpCache);
+    });
+
+    await check("desktop and launcher shortcuts can be added and removed", async () => {
+        const before = await shell.evaluate(() => window.calyx.invoke("shortcuts:status"));
+        assert.equal(before.desktop, false);
+        const added = await shell.evaluate(() => window.calyx.invoke("shortcuts:set", "desktop", true));
+        assert.equal(added.desktop, true);
+        const file = path.join(profile, "_desktop", process.platform === "win32" ? "Calyx.lnk" : "calyx.desktop");
+        assert.ok(fs.existsSync(file), "shortcut file missing");
+        const launcher = await shell.evaluate(() => window.calyx.invoke("shortcuts:set", "launcher", true));
+        assert.equal(launcher.launcher, true);
+        const removed = await shell.evaluate(async () => {
+            await window.calyx.invoke("shortcuts:set", "launcher", false);
+            return window.calyx.invoke("shortcuts:set", "desktop", false);
+        });
+        assert.deepEqual([removed.desktop, removed.launcher, fs.existsSync(file)], [false, false, false]);
+        const bad = await shell.evaluate(() => window.calyx.invoke("shortcuts:set", "../../evil", true).then(() => "accepted", () => "rejected"));
+        assert.equal(bad, "rejected");
+    });
+
+    await check("minimise to tray hides the window; tray restore brings it back", async () => {
+        await shell.evaluate(() => window.calyx.invoke("prefs:set", {tray: {enabled: true, minimizeToTray: true}}));
+        await sleep(300);
+        const hidden = await app.evaluate(async ({BrowserWindow}) => {
+            const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().startsWith("calyx://app"));
+            w.minimize();
+            await new Promise((r) => setTimeout(r, 800));
+            return w.isVisible();
+        });
+        assert.equal(hidden, false);
+        await shell.evaluate(() => window.calyx.invoke("prefs:set", {tray: {minimizeToTray: false}}));
+        const shown = await app.evaluate(async ({BrowserWindow}) => {
+            const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().startsWith("calyx://app"));
+            if (w.isMinimized()) w.restore();
+            w.show();
+            await new Promise((r) => setTimeout(r, 500));
+            return w.isVisible() && !w.isMinimized();
+        });
+        assert.equal(shown, true);
     });
 
     await check("IPC rejects unknown actions and channels", async () => {

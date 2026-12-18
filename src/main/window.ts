@@ -25,6 +25,8 @@ export interface MainWindowDeps {
     safeMode: () => boolean;
     onAction: (action: string) => void;
     onUnreadChange: (unread: number) => void;
+    /** Whether a tray icon actually exists (some Linux desktops have no tray). */
+    trayActive: () => boolean;
 }
 
 export class MainWindow {
@@ -171,9 +173,13 @@ export class MainWindow {
         w.on("focus", () => {
             if (!this.state.settingsOpen) this.proton.webContents.focus();
         });
+        w.on("minimize", () => {
+            const prefs = this.deps.prefs.get();
+            if (prefs.tray.enabled && prefs.tray.minimizeToTray && this.deps.trayActive()) w.hide();
+        });
         w.on("close", (e) => {
             const prefs = this.deps.prefs.get();
-            if (!this.quitting && prefs.tray.enabled && prefs.tray.closeToTray) {
+            if (!this.quitting && prefs.tray.enabled && prefs.tray.closeToTray && this.deps.trayActive()) {
                 e.preventDefault();
                 w.hide();
             }
