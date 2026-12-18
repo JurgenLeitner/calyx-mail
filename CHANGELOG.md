@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1 — 2026-12-18
 
 ### Changed
 - **Check for updates now updates Calyx itself** instead of opening GitHub in the
