@@ -333,6 +333,16 @@ try {
             await until(async () => (await report(app)).previews.openViewers === 0, 5000, "released");
         }
         await sleep(1500);
+        // Chromium may page large in-page blobs to blob_storage while they exist. Calyx
+        // releases Proton's blob right after copying it; the pieces disappear once the
+        // page's memory is collected. Record how much was paged and how long it lasted,
+        // and require that it does not stay (the requirement: no cumulative disk use).
+        const pagedBytes = () => Object.entries(fileSizes(profile)).filter(([f]) => /blob_storage/.test(f)).reduce((t, [, s]) => t + s, 0);
+        const transientPaged = pagedBytes();
+        const waitStart = Date.now();
+        while (pagedBytes() > 0 && Date.now() - waitStart < 120_000) await sleep(1000);
+        const pagedClearedAfterMs = transientPaged > 0 ? Date.now() - waitStart : 0;
+        if (transientPaged > 0) console.log(`       note: ${transientPaged} bytes were paged to blob_storage; cleared after ${pagedClearedAfterMs} ms`);
         const after = dirSize(profile);
         const growth = after - before;
         const afterFiles = fileSizes(profile);
@@ -341,11 +351,11 @@ try {
             .filter(([, d]) => d !== 0)
             .sort((x, y) => y[1] - x[1])
             .slice(0, 25);
-        fs.writeFileSync(path.join(out, "viewer-disk-growth.json"), JSON.stringify({before, after, growth, attachmentBytes: big[2].length, cycles: 5, changed}, null, 2));
+        fs.writeFileSync(path.join(out, "viewer-disk-growth.json"), JSON.stringify({before, after, growth, attachmentBytes: big[2].length, cycles: 5, transientPaged, pagedClearedAfterMs, changed}, null, 2));
         if (growth >= 1024 * 1024) console.log("       grew:", JSON.stringify(changed.slice(0, 8)));
         assert.ok(growth < 1024 * 1024, `profile grew by ${growth} bytes after 5 × ${big[2].length}-byte previews`);
         const paged = Object.keys(fileSizes(profile)).filter((f) => /blob_storage/.test(f));
-        assert.deepEqual(paged, [], "decrypted attachment blobs must not remain paged to disk");
+        assert.deepEqual(paged, [], "decrypted attachment blobs must not remain paged to disk (waited 120 s)");
         assert.deepEqual(markerHits(profile), []);
     });
 
