@@ -57,41 +57,79 @@ const interceptorCode = (enabled: boolean): string => `(() => {
   const st = window.__calyxAttach;
   if (st) { st.enabled = ${enabled}; return "updated"; }
   const s = window.__calyxAttach = { enabled: ${enabled}, ctx: null, seq: 0, pending: null };
-  const items = (footer) => Array.from(footer.querySelectorAll('[data-testid="attachment-item"]'));
+  const items = (footer) => Array.from(footer.querySelectorAll('[data-testid="attachment-item"], [data-testid="attachment-thumbnail"]'));
+  const isChip = (item) => item.getAttribute('data-testid') === 'attachment-thumbnail';
   const nameOf = (item) => {
+    if (isChip(item)) { const n = item.querySelector('.attachment-thumbnail-name') || item; return (n.getAttribute('title') || n.textContent || '').trim(); }
     const b = item.querySelector('[data-testid$="--primary-action"]');
     const id = (b && b.getAttribute('data-testid')) || '';
     return id.replace(/^attachment-item:/, '').replace(/--primary-action$/, '');
   };
   const sizeOf = (item) => { const e = item.querySelector('[data-testid="attachment-item:size"]'); return e ? (e.textContent || '').trim() : ''; };
   const downloadButton = (item) => item.querySelector('[data-testid$="--secondary-action"]');
+  // Attachment chips in the message list have no Download button of their own: Proton opens its preview,
+  // whose Download hands the file over. Keep that preview invisible, press its Download, close it.
+  const grabFromPreview = (chip) => {
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      obs.disconnect();
+      clearTimeout(timer);
+      const fp = document.querySelector('[data-testid="file-preview"]');
+      if (!fp) return;
+      if (!ok) { fp.style.removeProperty('opacity'); fp.style.removeProperty('pointer-events'); return; }
+      setTimeout(() => { const c = fp.querySelector('[data-testid="preview:button:close"]'); if (c) c.click(); }, 400);
+    };
+    const look = () => {
+      const fp = document.querySelector('[data-testid="file-preview"]');
+      if (!fp) return;
+      fp.style.setProperty('opacity', '0', 'important');
+      fp.style.setProperty('pointer-events', 'none', 'important');
+      const dl = fp.querySelector('[data-testid="file-preview:actions:download"]');
+      if (!dl) return;
+      dl.click();
+      finish(true);
+    };
+    const obs = new MutationObserver(look);
+    obs.observe(document.body, { childList: true, subtree: true });
+    const timer = setTimeout(() => finish(false), 8000);
+    chip.click();
+    look();
+    return true;
+  };
+  const fetchItem = (item) => {
+    if (isChip(item)) return grabFromPreview(item);
+    const btn = downloadButton(item);
+    if (!btn) return false;
+    btn.click();
+    return true;
+  };
   s.list = (ctxId) => (s.ctx && s.ctx.id === ctxId) ? s.ctx.items.map((it, i) => ({ index: i, name: nameOf(it), sizeLabel: sizeOf(it) })) : null;
   s.alive = (ctxId) => !!(s.ctx && s.ctx.id === ctxId && s.ctx.footer.isConnected);
   s.trigger = (ctxId, index, target) => {
     if (!s.alive(ctxId)) return false;
     const item = s.ctx.items[index];
-    const btn = item && item.isConnected ? downloadButton(item) : null;
-    if (!btn) return false;
+    if (!item || !item.isConnected || (!isChip(item) && !downloadButton(item))) return false;
     s.pending = { ctx: ctxId, index, target, at: Date.now() };
-    btn.click();
-    return true;
+    return fetchItem(item);
   };
   document.addEventListener('click', (e) => {
     if (!s.enabled || !e.isTrusted || e.button !== 0 || e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return;
     const t = e.target instanceof Element ? e.target : null;
-    const primary = t && t.closest('[data-testid$="--primary-action"], .message-attachmentTypeIcon');
+    const chip = t && t.closest('[data-testid="attachment-thumbnail"]');
+    const primary = chip || (t && t.closest('[data-testid$="--primary-action"], .message-attachmentTypeIcon'));
     if (!primary) return;
-    const footer = primary.closest('[data-testid="message-attachments"]');
-    const item = primary.closest('[data-testid="attachment-item"]');
+    const footer = chip ? chip.closest('[data-testid="attachment-thumbnails"]') : primary.closest('[data-testid="message-attachments"]');
+    const item = chip || primary.closest('[data-testid="attachment-item"]');
     if (!footer || !item) return;
-    const btn = downloadButton(item);
-    if (!btn) return;
+    if (!chip && !downloadButton(item)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     const list = items(footer);
     s.ctx = { id: ++s.seq, footer, items: list };
     s.pending = { ctx: s.ctx.id, index: list.indexOf(item), target: null, at: Date.now() };
-    btn.click();
+    fetchItem(item);
   }, true);
   return "installed";
 })()`;
