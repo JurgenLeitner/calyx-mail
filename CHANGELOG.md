@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1 — 2026-12-18
+
+### Changed
+- **macOS**: actual dates in the message list and double-click to open a message in
+  its own window now work on the Mac too (Settings → Mailbox layout → Mailbox extras).
+  Sidebar order, the column separator and the upgrade button keep Proton's behaviour there.
+
 ## 1.3.0 — 2026-12-18
 
 ### Added (Windows and Linux; each can be switched off in Settings → Mailbox layout)

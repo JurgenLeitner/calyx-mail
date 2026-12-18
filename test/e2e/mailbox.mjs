@@ -150,10 +150,10 @@ const main = async () => {
     });
 
     if (mac) {
-        await check("macOS: everything else keeps Proton's behaviour", async () => {
+        await check("macOS: upgrade button, sidebar order and separator keep Proton's behaviour", async () => {
             assert.notEqual(await display("#t-upsell"), "none");
             assert.equal(await order("#n-l1"), 0);
-            assert.equal(await proton.evaluate(() => document.querySelectorAll("[data-calyx-date]").length), 0);
+            assert.equal(await proton.evaluate(() => document.getElementById("wrap").hasAttribute("data-calyx-width")), false);
         });
     } else {
         await check("upgrade button is hidden", async () => assert.equal(await display("#t-upsell"), "none"));
@@ -168,6 +168,7 @@ const main = async () => {
             const tops = await proton.evaluate(() => ["n-starred", "n-lh", "n-fh", "n-archive"].map((id) => document.getElementById(id).getBoundingClientRect().top));
             assert.deepEqual([...tops].sort((a, b) => a - b), tops, "visual order");
         });
+    }
 
         await check("list shows actual dates instead of Yesterday / weekdays", async () => {
             const got = await until(
@@ -207,6 +208,7 @@ const main = async () => {
             await until(() => proton.evaluate(() => document.querySelectorAll("[data-calyx-date]").length === 3), 5000, "attributes back");
         });
 
+    if (!mac) {
         await check("separator drags below Proton's 360 px minimum, is saved and resets", async () => {
             const box = await proton.locator(".resize-area-button").boundingBox();
             const x = box.x + box.width / 2;
@@ -222,7 +224,8 @@ const main = async () => {
             const ratio = await until(async () => (await shell.evaluate(() => window.calyx.invoke("prefs:get"))).layout.listRatio, 5000, "ratio saved");
             assert.ok(ratio > 0.1 && ratio < 0.5, `ratio ${ratio}`);
 
-            // Wider than Proton's 50 % limit.
+            // Wider than Proton's 50 % limit (let the first drag settle).
+            await sleep(300);
             const box2 = await proton.locator(".resize-area-button").boundingBox();
             await proton.mouse.move(box2.x + 5, y);
             await proton.mouse.down();
@@ -240,6 +243,7 @@ const main = async () => {
             await until(async () => (await shell.evaluate(() => window.calyx.invoke("prefs:get"))).layout.listRatio === null, 5000, "ratio reset");
             assert.equal(Math.round(await proton.evaluate(() => document.getElementById("wrap").getBoundingClientRect().width)), 360);
         });
+    }
 
         await check("double-clicking a message opens it in its own window", async () => {
             const before = app.windows().length;
@@ -265,7 +269,6 @@ const main = async () => {
             assert.equal((await app.evaluate(() => globalThis.__calyxNewWindows.length)), 1);
             await shell.evaluate(() => window.calyx.invoke("prefs:set", {layout: {doubleClickWindow: true}}));
         });
-    }
 
     await check("Settings opens on Appearance even after visiting About", async () => {
         await shell.evaluate(() => window.calyx.invoke("app:action", "open-settings"));
@@ -281,8 +284,11 @@ const main = async () => {
         await shell.screenshot({path: path.join(out, "51-settings-mailbox-extras.png")});
         const text = await shell.locator("#settings").innerText();
         assert.match(text, /Proton Mail settings/);
-        if (mac) assert.doesNotMatch(text, /Mailbox extras/i);
-        else assert.match(text, /Mailbox extras/i);
+        assert.match(text, /Mailbox extras/i);
+        assert.match(text, /Dates in the message list/);
+        assert.match(text, /Open messages in a window/);
+        if (mac) assert.doesNotMatch(text, /Labels before folders|Wider column separator|Hide upgrade offers/);
+        else assert.match(text, /Labels before folders/);
         await shell.evaluate(() => window.calyx.invoke("app:action", "close-settings"));
     });
 
