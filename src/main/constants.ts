@@ -41,7 +41,7 @@ export const UI_ENTRY = `${UI_ORIGIN}/renderer/index.html`;
 
 export const TITLE_BAR_HEIGHT = 40;
 
-/** Opened in the user's browser by "Check for updates". Calyx itself never polls it. */
+/** Fallback when the in-app update check cannot complete (see updater.ts). */
 export const RELEASES_URL = "https://github.com/JurgenLeitner/calyx-mail/releases/latest";
 
 /** dist/ui (served via calyx://app). __dirname is dist/main at runtime. */

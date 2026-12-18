@@ -2,10 +2,9 @@
  * Desktop shortcuts (desktop icon, Start menu / application launcher) and
  * manual updates.
  *
- * Calyx never checks for updates on its own: there is no background network
- * traffic to anything but Proton. "Check for updates" opens the releases page
- * in the user's browser, and "Install update" runs an installer the user has
- * downloaded themselves, after verifying it against the release's checksum file.
+ * "Install update from file" runs an installer the user has downloaded
+ * themselves, after verifying it against the release's checksum file (the
+ * offline alternative to "Check for updates", see updater.ts).
  */
 
 import {spawn} from "node:child_process";
@@ -16,9 +15,9 @@ import path from "node:path";
 import {app, dialog, shell, type BrowserWindow} from "electron";
 
 import type {ShortcutKind, ShortcutStatus} from "../shared/ipc.js";
-import {APP_ID, APP_NAME, RELEASES_URL, RESOURCES_ROOT} from "./constants.js";
+import {APP_ID, APP_NAME, RESOURCES_ROOT} from "./constants.js";
 import {createLogger} from "./logger.js";
-import {openExternalSafely} from "./security.js";
+import {isNewerVersion} from "./updater.js";
 
 const log = createLogger("integration");
 
@@ -116,15 +115,6 @@ export const setShortcut = (kind: ShortcutKind, enabled: boolean): ShortcutStatu
 
 // ------------------------------------------------------------------- updates
 
-export const checkForUpdates = (): void => openExternalSafely(RELEASES_URL);
-
-const semver = (v: string): number[] => v.split(".").map((n) => parseInt(n, 10) || 0);
-export const isNewerVersion = (candidate: string, current: string): boolean => {
-    const a = semver(candidate);
-    const b = semver(current);
-    for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
-    return false;
-};
 
 /** "Calyx-Setup-1.2.3.exe" → "1.2.3". Exported for tests. */
 export const installerVersion = (file: string): string | null => /^Calyx-Setup-(\d+\.\d+\.\d+)\.exe$/i.exec(path.win32.basename(file))?.[1] ?? null;

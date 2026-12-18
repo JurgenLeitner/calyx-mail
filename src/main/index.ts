@@ -12,7 +12,8 @@ import {resolveActiveTheme, shellVariables} from "../shared/proton-css.js";
 import {APP_ID, APP_NAME, PROTON_PARTITION, RESOURCES_ROOT, UI_ORIGIN} from "./constants.js";
 import {AttachmentService} from "./attachments.js";
 import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, handleClassicDownload, resolveDownloadFolder, revealFile, saveBytes, TrayController} from "./desktop.js";
-import {canInstallUpdateFromFile, checkForUpdates, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
+import {canInstallUpdateFromFile, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
+import {checkForUpdates} from "./updater.js";
 import {createLogger, initLogger} from "./logger.js";
 import {installMacMenu} from "./macos.js";
 import {installNetworkPolicy, lockDownShellSession, networkDiagnostics, purifyUserAgent} from "./network.js";
@@ -440,7 +441,7 @@ async function handleAction(action: AppAction): Promise<void> {
             break;
         }
         case "check-updates":
-            checkForUpdates();
+            await checkForUpdates({parent: () => mainWindow?.win ?? null, toast: (t) => mainWindow?.toast(t)});
             break;
         case "install-update":
             await installUpdateFromFile(mw?.win ?? null);

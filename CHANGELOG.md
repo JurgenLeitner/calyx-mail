@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Check for updates now updates Calyx itself** instead of opening GitHub in the
+  browser: it shows what's new in the latest release, downloads the right file for
+  this computer, checks it against the published SHA-256 checksum and starts the
+  normal installer (Windows), the new portable or AppImage file, or the Mac disk
+  image. Linux packages are downloaded for you to install. Still only when you
+  click; nothing is checked in the background. Beta testers are offered the
+  regular release. *Install update from file* stays for offline use.
+
 ## 1.2.0 — 2026-12-18
 
 Everything from the 1.2.0 test releases below, now a regular release for Windows,
