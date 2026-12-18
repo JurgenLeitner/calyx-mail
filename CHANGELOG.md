@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.1 — 2026-12-18
 
 ### Fixed
 - Attachments clicked in the message list (the chips under each message in the middle
