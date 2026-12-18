@@ -129,6 +129,8 @@ interface CaptureResult {
 interface Viewer {
     key: string;
     win: BrowserWindow;
+    /** The Proton page (main window or a message window) the attachments came from. */
+    source: WebContents | null;
     ctxId: number | null;
     state: ViewerState;
     data: Buffer | null;
@@ -158,6 +160,8 @@ export interface PreviewStats {
 
 export class AttachmentService {
     private readonly viewers = new Map<number, Viewer>();
+    /** Proton pages Calyx handles attachments for; true = a message window. */
+    private readonly pages = new Map<WebContents, boolean>();
     private readonly diskCaptures = new Map<string, {resolve: (b: Buffer) => void; reject: (e: Error) => void}>();
     private readonly passthrough = new Set<string>();
     private readonly pendingDeletes = new Set<string>();
@@ -199,7 +203,9 @@ export class AttachmentService {
     }
 
     /** Install / update the isolated-world click handler on each Proton page load. */
-    attachToProton(wc: WebContents): void {
+    attachToProton(wc: WebContents, messageWindow = false): void {
+        this.pages.set(wc, messageWindow);
+        wc.once("destroyed", () => this.pages.delete(wc));
         const apply = () => {
             if (wc.isDestroyed()) return;
             let host = "";
@@ -209,20 +215,26 @@ export class AttachmentService {
                 return;
             }
             if (host !== "mail.proton.me") return;
-            wc.executeJavaScriptInIsolatedWorld(WORLD, [{code: interceptorCode(this.clickEnabled())}], false).catch(() => undefined);
+            wc.executeJavaScriptInIsolatedWorld(WORLD, [{code: interceptorCode(this.clickEnabled(wc))}], false).catch(() => undefined);
         };
         wc.on("dom-ready", apply);
         wc.on("did-navigate-in-page", apply);
     }
 
     refreshClickHandler(): void {
-        const wc = this.deps.protonContents();
-        if (!wc || wc.isDestroyed()) return;
-        wc.executeJavaScriptInIsolatedWorld(WORLD, [{code: `window.__calyxAttach ? (window.__calyxAttach.enabled = ${this.clickEnabled()}) : null`}], false).catch(() => undefined);
+        for (const wc of this.pages.keys()) {
+            if (wc.isDestroyed()) continue;
+            wc.executeJavaScriptInIsolatedWorld(WORLD, [{code: `window.__calyxAttach ? (window.__calyxAttach.enabled = ${this.clickEnabled(wc)}) : null`}], false).catch(() => undefined);
+        }
     }
 
-    private clickEnabled(): boolean {
-        return this.deps.prefs().attachments.openOnClick && !this.deps.safeMode();
+    /** Message windows set to "download" leave attachments to Proton's normal save. */
+    private viewerAllowed(wc: WebContents): boolean {
+        return !(this.pages.get(wc) && this.deps.prefs().attachments.messageWindows === "download");
+    }
+
+    private clickEnabled(wc: WebContents): boolean {
+        return this.deps.prefs().attachments.openOnClick && !this.deps.safeMode() && this.viewerAllowed(wc);
     }
 
     // ------------------------------------------------------------- capture
@@ -249,7 +261,7 @@ export class AttachmentService {
             });
             return;
         }
-        if (this.passthrough.delete(url) || !PROTON_BLOB.test(url) || wc !== this.deps.protonContents()) {
+        if (this.passthrough.delete(url) || !PROTON_BLOB.test(url) || !this.pages.has(wc)) {
             this.deps.classicDownload(item);
             return;
         }
@@ -267,13 +279,13 @@ export class AttachmentService {
             log.warn("in-memory capture unavailable", (e as Error).message);
         }
         const prefs = this.deps.prefs();
-        const preview = !!result.pending || prefs.attachments.downloadsOpenViewer;
+        const preview = !!result.pending || (prefs.attachments.downloadsOpenViewer && this.viewerAllowed(wc));
         if (!preview) {
             // An ordinary Download click in Proton: save it as before.
             if (result.data) {
                 const bytes = decodeDataUrl(result.data);
                 this.releaseBlob(wc, url);
-                const saved = await this.deps.saveBytes(this.deps.mainWindow(), filename, bytes, prefs.downloads.mode === "ask");
+                const saved = await this.deps.saveBytes(BrowserWindow.fromWebContents(wc) ?? this.deps.mainWindow(), filename, bytes, prefs.downloads.mode === "ask");
                 if (saved) this.deps.toast({kind: "success", message: `Saved ${path.basename(saved)}`, action: "show-last-download", actionLabel: "Show in folder"});
             } else if (result.error !== "too-large" || total > 0) {
                 this.passthrough.add(url);
@@ -284,7 +296,7 @@ export class AttachmentService {
 
         const meta = describeFile(filename, mime, total);
         const target = result.pending?.target ? this.viewerByKey(result.pending.target) : null;
-        const viewer = target ?? this.openViewer(result.pending?.ctx ?? null, result.siblings ?? [], result.pending?.index ?? -1);
+        const viewer = target ?? this.openViewer(wc, result.pending?.ctx ?? null, result.siblings ?? [], result.pending?.index ?? -1);
         if (target) {
             if (target.awaitTimer) clearTimeout(target.awaitTimer);
             target.awaitTimer = null;
@@ -332,7 +344,7 @@ export class AttachmentService {
         return null;
     }
 
-    private openViewer(ctxId: number | null, siblings: PreviewSibling[], index: number): Viewer {
+    private openViewer(source: WebContents, ctxId: number | null, siblings: PreviewSibling[], index: number): Viewer {
         const theme = this.deps.theme();
         const main = this.deps.mainWindow();
         const area = screen.getDisplayMatching(main?.getBounds() ?? screen.getPrimaryDisplay().bounds).workArea;
@@ -374,6 +386,7 @@ export class AttachmentService {
         const viewer: Viewer = {
             key: crypto.randomUUID(),
             win,
+            source,
             ctxId,
             data: null,
             tempDir: null,
@@ -467,7 +480,7 @@ export class AttachmentService {
     }
 
     private async switchTo(v: Viewer, index: number): Promise<void> {
-        const wc = this.deps.protonContents();
+        const wc = v.source;
         if (v.ctxId === null || !wc || wc.isDestroyed() || index < 0 || index >= v.state.siblings.length) return;
         if (index === v.state.currentIndex && v.state.status === "ready") return;
         let ok = false;

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Attachments in a message opened in its own window now open in the Calyx viewer
+  (before, they could only be saved). **Settings → Attachments → In message windows**
+  chooses between *Open in viewer* and *Download*.
+- Excel: sheets whose file states too small an area (common with files exported from
+  other programs) are now shown in full instead of only part of their cells.
+
 ## 1.3.1 — 2026-12-18
 
 ### Changed

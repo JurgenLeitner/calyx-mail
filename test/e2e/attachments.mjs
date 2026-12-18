@@ -124,8 +124,8 @@ const tempFiles = () => {
 };
 
 /** Find the Proton page, open a static mail.proton.me page and inject the synthetic attachment list. */
-const prepareProton = async (app) => {
-    const proton = await until(() => app.windows().find((p) => /proton\.me/.test(p.url())), 30000, "Proton view");
+const prepareProton = async (app) => injectAttachments(await until(() => app.windows().find((p) => /proton\.me/.test(p.url())), 30000, "Proton view"));
+const injectAttachments = async (proton) => {
     await proton.goto("https://mail.proton.me/robots.txt");
     await proton.waitForLoadState("load");
     await sleep(500);
@@ -255,6 +255,7 @@ try {
         await check(`switching within the e-mail's attachments: ${name} renders`, async () => {
             await switchTo(v2, name);
             await until(async () => (await frameText(v2)).includes(text), 15000, `${name} text`);
+            if (name === "Budget.xlsx") assert.match(await frameText(v2), /98765/, "cell outside the file's stated sheet size is shown");
             if (shot) await v2.screenshot({path: path.join(out, shot)});
         });
     }
@@ -376,6 +377,56 @@ try {
         const saved = await until(() => fs.existsSync(path.join(saveDir, "Figures.csv")) && path.join(saveDir, "Figures.csv"), 10000, "saved csv");
         assert.deepEqual(fs.readFileSync(saved), fixtures.find((f) => f[0] === "Figures.csv")[2]);
         assert.equal(viewers(app).length, before);
+    });
+
+    await check("attachments in a message window open the viewer; with the setting on Download they are saved", async () => {
+        // Open a message window the way a double-click does (synthetic list row; signed out, so the window is then pointed at a static page).
+        await proton.evaluate(() => {
+            history.pushState(null, "", "/u/0/inbox");
+            const row = document.createElement("div");
+            row.dataset.shortcutTarget = "item-container";
+            row.dataset.elementId = "synthMSGWINDOW01";
+            row.textContent = "Synthetic message";
+            row.style.padding = "8px";
+            document.body.prepend(row);
+        });
+        await sleep(800);
+        // Signed out, Proton would leave the message URL (and Calyx then closes the window), so load the static page instead.
+        await app.evaluate(({app: a}) => {
+            a.once("browser-window-created", (_e, w) => {
+                const load = w.loadURL.bind(w);
+                w.loadURL = () => load("https://mail.proton.me/robots.txt");
+            });
+        });
+        const known = app.windows();
+        await proton.dblclick('[data-element-id="synthMSGWINDOW01"]');
+        const reader = await until(() => app.windows().find((p) => !known.includes(p) && !p.url().startsWith("calyx://")), 15000, "message window");
+        await reader.waitForLoadState("load");
+        await injectAttachments(reader);
+        await sleep(500);
+
+        const before = viewers(app);
+        await clickPrimary(reader, "Notes.txt");
+        const v = await waitNewViewer(app, before);
+        await waitShown(v, "Notes.txt");
+        assert.equal(await reader.evaluate(() => window.protonPreviewOpened), 0);
+        // Switching to another attachment of the same message works from the message window too.
+        await switchTo(v, "Figures.csv");
+        await v.close();
+
+        await shell.evaluate(() => window.calyx.invoke("prefs:set", {attachments: {messageWindows: "download"}}));
+        await sleep(500);
+        const n = viewers(app).length;
+        await clickPrimary(reader, "Notes.txt");
+        await reader.locator('[data-testid="attachment-item:Notes.txt--secondary-action"]').click();
+        const saved = await until(() => fs.existsSync(path.join(saveDir, "Notes.txt")) && path.join(saveDir, "Notes.txt"), 10000, "saved from message window");
+        assert.deepEqual(fs.readFileSync(saved), fixtures.find((f) => f[0] === "Notes.txt")[2]);
+        assert.equal(await reader.evaluate(() => window.protonPreviewOpened), 1, "the click went to Proton");
+        assert.equal(viewers(app).length, n);
+        await shell.evaluate(() => window.calyx.invoke("prefs:set", {attachments: {messageWindows: "viewer"}}));
+        await app.evaluate(({BrowserWindow}) => {
+            for (const w of BrowserWindow.getAllWindows()) if (w.getTitle() === "Calyx — Message") w.close();
+        });
     });
 
     await check("viewer windows make no network requests", async () => {

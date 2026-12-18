@@ -92,8 +92,9 @@ offer *Download* or *Open in another app* (with a warning that the other app may
 keep its own copies); programs and installers are never opened.
 
 *Settings → Attachments*: turn the viewer off to use Proton's built-in preview,
-make Proton's Download buttons open the viewer too, and choose whether to be
-asked where to save or use a fixed folder.
+make Proton's Download buttons open the viewer too, choose whether attachments in
+a message window (opened by double-click) open the viewer or are saved, and choose
+whether to be asked where to save or use a fixed folder.
 
 ## Tray, shortcuts and updates
 *Settings → Window & startup*: show the tray icon, keep running in the tray when

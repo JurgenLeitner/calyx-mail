@@ -73,6 +73,8 @@ export interface Prefs {
         openOnClick: boolean;
         /** Proton's own Download buttons also open the viewer instead of saving. */
         downloadsOpenViewer: boolean;
+        /** In a message opened in its own window: "viewer" opens attachments in the Calyx viewer, "download" saves them. */
+        messageWindows: "viewer" | "download";
     };
     downloads: {
         mode: DownloadMode;
@@ -150,6 +152,7 @@ export const defaultPrefs = (): Prefs => ({
     attachments: {
         openOnClick: true,
         downloadsOpenViewer: false,
+        messageWindows: "viewer",
     },
     downloads: {
         mode: "ask",
@@ -264,6 +267,7 @@ export const sanitizePrefs = (input: unknown): Prefs => {
         attachments: {
             openOnClick: bool(at["openOnClick"], d.attachments.openOnClick),
             downloadsOpenViewer: bool(at["downloadsOpenViewer"], d.attachments.downloadsOpenViewer),
+            messageWindows: oneOf(at["messageWindows"], ["viewer", "download"] as const, d.attachments.messageWindows),
         },
         downloads: {
             mode: oneOf(dl["mode"], ["ask", "folder"] as const, d.downloads.mode),

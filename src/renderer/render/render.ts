@@ -365,7 +365,8 @@ const loadCss = (path: string): void => {
 const renderSheet = async (_meta: PreviewFileMeta, data: ArrayBuffer): Promise<{r: Renderer; pages: number; note: string | null}> => {
     const XLSX = (await importVendor("xlsx/xlsx.mjs")).default;
     // Values only: no formulas are evaluated, no macros (VBA) are read, no external links are followed.
-    const wb = XLSX.read(new Uint8Array(data), {type: "array", dense: true, cellFormula: false, cellHTML: false, cellStyles: false, bookVBA: false, sheetStubs: false, WTF: false});
+    // nodim: size each sheet from its cells, not from the file's stated size (some exporters state too small an area).
+    const wb = XLSX.read(new Uint8Array(data), {type: "array", dense: true, nodim: true, cellFormula: false, cellHTML: false, cellStyles: false, bookVBA: false, sheetStubs: false, WTF: false});
     const names: string[] = wb.SheetNames ?? [];
     const hidden: boolean[] = names.map((_n: string, i: number) => !!wb.Workbook?.Sheets?.[i]?.Hidden);
     const wrap = el("div", "sheet-wrap");
