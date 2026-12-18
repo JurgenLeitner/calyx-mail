@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.2.0-beta.1 — 2026-12-18 (test release for macOS)
+## 1.2.0-beta.2 — 2026-12-18 (test release for macOS)
+
+(1.2.0-beta.1 was tagged but never published: its macOS build failed a storage test.)
 
 ### Added
 - **macOS version (testing)** for Apple Silicon and Intel, macOS 12+: standard app menu
@@ -12,7 +14,8 @@
 ### Fixed
 - Decrypted attachments could stay paged to disk in Chromium's blob storage for up to
   ~40 s when memory was tight (seen on macOS); Calyx now releases Proton's blob right
-  after copying it and clears blob storage at every start.
+  after copying it, so the pieces go as soon as the page's memory is cleaned up, and
+  clears blob storage at every start. See STORAGE.md → Limitations.
 
 ### Changed
 - Repository is public: `main` and release tags are protected against deletion and

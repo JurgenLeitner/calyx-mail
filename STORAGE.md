@@ -76,11 +76,12 @@ so the allowance is a **managed soft limit**, not a guaranteed hard limit:
 * **Chromium blob paging.** When memory is tight, Chromium may write parts of large
   in-page blobs to `Partitions/proton/blob_storage` while they exist. Proton's
   download helper keeps the decrypted blob for about 40 s; Calyx releases it as soon
-  as it has copied the bytes, which makes Chromium delete those pieces at once, and
-  clears the folder at every start. Found on GitHub's macOS test machines (2–3 MB
-  left after five 6 MB previews); after the fix the profile grew by 0 bytes there.
-  Pieces may still exist for the second or so between Proton decrypting and Calyx
-  copying.
+  as it has copied the bytes, so Chromium deletes those pieces once the page's memory
+  is next cleaned up (usually within seconds, not guaranteed to be immediate), and
+  Calyx clears the folder at every start. Found on GitHub's macOS test machines
+  (2–3 MB still present right after five 6 MB previews in 3 of 6 runs). The test now
+  requires the pieces to be gone within 120 s and records how long they stayed.
+  The folder is inside your private data folder; full-disk encryption covers it.
 * Apps you open a file in (*Open in another app*) and files you download are outside
   Calyx's control: those apps may keep recent-file lists, thumbnails or caches.
 
