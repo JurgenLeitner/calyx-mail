@@ -9,6 +9,11 @@
   Keychain-protected cookies. Built, ad-hoc signed and tested on GitHub's Macs; not
   notarised (one-time approval in System Settings). Tester guide: docs/MAC_TESTING.md.
 
+### Fixed
+- Decrypted attachments could stay paged to disk in Chromium's blob storage for up to
+  ~40 s when memory was tight (seen on macOS); Calyx now releases Proton's blob right
+  after copying it and clears blob storage at every start.
+
 ### Changed
 - Repository is public: `main` and release tags are protected against deletion and
   rewriting; private vulnerability reporting, secret scanning and Dependabot alerts on.
