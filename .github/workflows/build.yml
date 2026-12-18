@@ -97,6 +97,8 @@ jobs:
             test/.artifacts/*.png
             test/.artifacts/*.json
           if-no-files-found: ignore
+          # test/.artifacts is a dot-folder, which upload-artifact skips by default.
+          include-hidden-files: true
       - uses: actions/upload-artifact@v5
         with:
           name: macos-packages

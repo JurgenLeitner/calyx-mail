@@ -106,6 +106,8 @@ let lastDownload: string | null = null;
 let quitting = false;
 
 const iconPath = (): string => path.join(RESOURCES_ROOT, "icons", "icon.png");
+/** Folder holding the installed app (on macOS the whole Calyx.app bundle). */
+const installDir = (): string => (process.platform === "darwin" ? path.resolve(process.execPath, "..", "..", "..") : path.dirname(process.execPath));
 
 const currentTheme = () => resolveActiveTheme(prefsStore.get(), nativeTheme.shouldUseDarkColors);
 
@@ -187,7 +189,7 @@ async function bootstrap(): Promise<void> {
 
     storage = new StorageManager({
         dataDir,
-        installDir: path.dirname(process.execPath),
+        installDir: installDir(),
         protonSession: () => protonSession,
         shellSession: () => shellSession,
         protonContents: () => mainWindow?.proton.webContents ?? null,
@@ -467,7 +469,7 @@ function registerIpc(): void {
         platform: process.platform,
         arch: process.arch,
         dataDir,
-        installDir: path.dirname(process.execPath),
+        installDir: installDir(),
         portable: !!process.env["PORTABLE_EXECUTABLE_DIR"],
         packaged: app.isPackaged,
         canInstallUpdate: canInstallUpdateFromFile(),
