@@ -73,7 +73,7 @@ jobs:
         run: node test/e2e/run.mjs
       - name: Attachment viewer tests
         run: node test/e2e/attachments.mjs
-      - name: Mailbox tests (macOS: gear hidden, dates and message windows on, rest Proton's)
+      - name: Mailbox tests (macOS - gear hidden, dates and message windows on, rest Proton's)
         run: node test/e2e/mailbox.mjs
       - name: Build, sign ad hoc, package (arm64 + x64)
         run: npm run dist:mac
