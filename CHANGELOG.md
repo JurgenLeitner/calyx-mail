@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 — 2026-12-18
 
 ### Changed
 - **macOS**: actual dates in the message list and double-click to open a message in
