@@ -467,8 +467,13 @@ export class SettingsPanel {
                     "Off: Proton's Download buttons save the file, as below. On: they open the viewer first, and you save from there.",
                     this.toggle("att-dl", this.prefs.attachments.downloadsOpenViewer, (v) => void this.set({attachments: {downloadsOpenViewer: v}})),
                 ),
+                this.row(
+                    "In message windows",
+                    "When a message is open in a window of its own (double-click in the list), clicking an attachment either opens the viewer or saves the file.",
+                    this.segmented("att-msgwin", [["viewer", "Open in viewer"], ["download", "Download"]], this.prefs.attachments.messageWindows, (v) => void this.set({attachments: {messageWindows: v}})),
+                ),
                 this.note(
-                    "The viewer shows PDF, Word, Excel, PowerPoint (simplified), images, text, CSV, audio, video, HTML (without scripts or remote content) and archive listings, all on this device. Nothing is sent anywhere, macros and scripts never run, and closing the viewer releases the file. Other formats can be downloaded or opened in another app.",
+                    "The viewer shows PDF, Word, Excel, PowerPoint, images, text, CSV, audio, video, HTML (without scripts or remote content) and archive listings, all on this device. Nothing is sent anywhere, macros and scripts never run, and closing the viewer releases the file. Other formats can be downloaded or opened in another app.",
                 ),
             ),
             this.group(

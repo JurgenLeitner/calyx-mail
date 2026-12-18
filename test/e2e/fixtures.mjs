@@ -56,9 +56,15 @@ export const makeDocx = (text) =>
 
 export const makeXlsx = (text) => {
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Item", "Amount"], [text, 42], ["Other", 7.5]]), "Summary");
+    const summary = XLSX.utils.aoa_to_sheet([["Item", "Amount"], [text, 42], ["Other", 7.5]]);
+    XLSX.utils.sheet_add_aoa(summary, [[98765.25]], {origin: "F12"});
+    XLSX.utils.book_append_sheet(wb, summary, "Summary");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Second sheet"]]), "Notes");
-    return XLSX.write(wb, {type: "buffer", bookType: "xlsx"});
+    // Like some exporters, state a too-small sheet size (A1:B3); F12 lies outside it.
+    const files = fflate.unzipSync(new Uint8Array(XLSX.write(wb, {type: "buffer", bookType: "xlsx"})));
+    const sheet = Buffer.from(files["xl/worksheets/sheet1.xml"]).toString("utf8");
+    files["xl/worksheets/sheet1.xml"] = new Uint8Array(enc(sheet.replace(/<dimension ref="[^"]*"\/>/, '<dimension ref="A1:B3"/>')));
+    return Buffer.from(fflate.zipSync(files));
 };
 
 export const makePptx = (text) => {

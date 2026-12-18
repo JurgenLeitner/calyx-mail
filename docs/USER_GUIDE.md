@@ -73,9 +73,22 @@ several can be open at once. The paperclip button lists the e-mail's other
 attachments to switch between them.
 
 Shown on your computer, without uploading anything: **PDF**, **Word** (.docx),
-**Excel** (.xlsx/.xls/.ods; values, no macros), **PowerPoint** (.pptx; simplified),
-**images**, **text**, **CSV**, **audio**, **video**, **HTML** (no scripts, no remote
-images) and the **contents list of archives** (.zip, .tar, .gz).
+**Excel** (.xlsx/.xls/.ods; no macros), **PowerPoint** (.pptx), **images**, **text**,
+**CSV**, **audio**, **video**, **HTML** (no scripts, no remote images) and the
+**contents list of archives** (.zip, .tar, .gz).
+
+* **Word**: tracked changes (insertions underlined, deletions struck through, one
+  colour per reviewer; hover for who and when) and comments (numbered markers; click
+  to read). **Markup** in the toolbar shows or hides them.
+* **Excel**: all cells, including areas some programs leave out of the file's stated
+  size. When a file has formulas without stored results (common with exported
+  reports), Calyx calculates them and says so; the common functions are supported
+  (sums, counts, averages, IF, lookups, text, dates, rounding), others show #NAME?.
+* **PowerPoint**: shapes with their outlines, lines, connectors and arrowheads,
+  theme colours and gradients, master and layout graphics, backgrounds, pictures
+  (cropped as in the file), tables, charts (bar, column, line, area, pie, doughnut,
+  scatter, from the numbers stored in the file) and SmartArt. Fonts, shadows and other
+  effects can differ slightly from PowerPoint; animations and embedded media are not shown.
 
 | In the viewer | Keys |
 |---|---|
@@ -92,8 +105,9 @@ offer *Download* or *Open in another app* (with a warning that the other app may
 keep its own copies); programs and installers are never opened.
 
 *Settings → Attachments*: turn the viewer off to use Proton's built-in preview,
-make Proton's Download buttons open the viewer too, and choose whether to be
-asked where to save or use a fixed folder.
+make Proton's Download buttons open the viewer too, choose whether attachments in
+a message window (opened by double-click) open the viewer or are saved, and choose
+whether to be asked where to save or use a fixed folder.
 
 ## Tray, shortcuts and updates
 *Settings → Window & startup*: show the tray icon, keep running in the tray when

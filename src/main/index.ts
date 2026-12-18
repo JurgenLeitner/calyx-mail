@@ -281,7 +281,7 @@ async function bootstrap(): Promise<void> {
             // Proton's page title contains the subject and address; keep them out of the window list.
             win.on("page-title-updated", (e) => e.preventDefault());
             presentation.attach(win.webContents);
-            attachments.attachToProton(win.webContents);
+            attachments.attachToProton(win.webContents, true);
             return win;
         },
     });
@@ -306,7 +306,7 @@ async function bootstrap(): Promise<void> {
             void applyAppearance();
         }
         if (next.tray.enabled !== prev.tray.enabled) tray.sync(next.tray.enabled);
-        if (next.attachments.openOnClick !== prev.attachments.openOnClick) attachments.refreshClickHandler();
+        if (next.attachments.openOnClick !== prev.attachments.openOnClick || next.attachments.messageWindows !== prev.attachments.messageWindows) attachments.refreshClickHandler();
         if (next.startup.launchAtLogin !== prev.startup.launchAtLogin) applyLaunchAtLogin(next.startup.launchAtLogin);
         if (next.privacy.spellcheck !== prev.privacy.spellcheck) protonSession.setSpellCheckerEnabled(next.privacy.spellcheck);
         if (next.notifications.unreadBadge !== prev.notifications.unreadBadge && mainWindow) {

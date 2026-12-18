@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.4.0 — 2026-12-18
+
+### Fixed
+- Attachments in a message opened in its own window now open in the Calyx viewer
+  (before, they could only be saved). **Settings → Attachments → In message windows**
+  chooses between *Open in viewer* and *Download*.
+- Excel: sheets whose file states too small an area (common with files exported from
+  other programs) are now shown in full instead of only part of their cells.
+
+### Added
+- **Word: tracked changes and comments.** Insertions and deletions in each reviewer's
+  colour (hover for who and when), moved text, and numbered comments; the new
+  **Markup** button shows or hides them.
+- **Excel: formula results.** Files that store formulas without their results (often
+  reports exported from other programs) now show calculated values instead of blanks.
+- **PowerPoint: much closer to the original.** Lines, connectors and arrowheads, shape
+  outlines and the full set of common shapes, theme colours and gradients, slide master
+  and layout graphics, backgrounds, cropped pictures, styled tables, charts (from the
+  data stored in the file) and SmartArt.
+
 ## 1.3.1 — 2026-12-18
 
 ### Changed
