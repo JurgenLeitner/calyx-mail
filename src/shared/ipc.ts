@@ -16,6 +16,8 @@ export const INVOKE_CHANNELS = [
     "diag:network",
     "badge:set",
     "app:open-link",
+    "shortcuts:status",
+    "shortcuts:set",
 ] as const;
 export type InvokeChannel = (typeof INVOKE_CHANNELS)[number];
 
@@ -40,6 +42,8 @@ export const APP_ACTIONS = [
     "zoom-out",
     "zoom-reset",
     "show-last-download",
+    "check-updates",
+    "install-update",
     "quit",
 ] as const;
 export type AppAction = (typeof APP_ACTIONS)[number];
@@ -122,7 +126,22 @@ export interface AppInfo {
     installDir: string;
     portable: boolean;
     packaged: boolean;
+    /** "Install update from file" is available (installed Windows build). */
+    canInstallUpdate: boolean;
     safeMode: boolean;
+}
+
+export type ShortcutKind = "desktop" | "launcher";
+
+export interface ShortcutStatus {
+    desktop: boolean;
+    /** Start menu (Windows) or application launcher entry (Linux). */
+    launcher: boolean;
+    /** Linux: the launcher entry comes from the system package and is managed by it. */
+    launcherManagedBySystem: boolean;
+    /** False in development builds. */
+    canManage: boolean;
+    platform: string;
 }
 
 export interface NetworkDiagnostics {

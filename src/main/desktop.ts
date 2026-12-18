@@ -21,7 +21,14 @@ export class TrayController {
 
     constructor(
         private readonly iconPath: string,
-        private readonly handlers: {show: () => void; settings: () => void; safeMode: () => void; quit: () => void},
+        private readonly handlers: {
+            show: () => void;
+            settings: () => void;
+            safeMode: () => void;
+            checkUpdates: () => void;
+            installUpdate: (() => void) | null;
+            quit: () => void;
+        },
     ) {}
 
     sync(enabled: boolean): void {
@@ -62,6 +69,9 @@ export class TrayController {
                 {label: "Settings…", click: () => this.handlers.settings()},
                 {type: "separator"},
                 {label: "Restart in safe mode", click: () => this.handlers.safeMode()},
+                {type: "separator"},
+                {label: "Check for updates…", click: () => this.handlers.checkUpdates()},
+                ...(this.handlers.installUpdate ? [{label: "Install update from file…", click: () => this.handlers.installUpdate?.()}] : []),
                 {type: "separator"},
                 {label: `Quit ${APP_NAME}`, click: () => this.handlers.quit()},
             ]),

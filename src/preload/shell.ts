@@ -18,6 +18,8 @@ const INVOKE = new Set([
     "diag:network",
     "badge:set",
     "app:open-link",
+    "shortcuts:status",
+    "shortcuts:set",
 ]);
 const EVENTS = new Set(["shell:state", "shell:theme", "shell:toast"]);
 

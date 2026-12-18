@@ -1,6 +1,6 @@
 /** Settings panel (rendered inside the shell; the Proton view is hidden meanwhile). */
 
-import type {AppInfo, NetworkDiagnostics, StorageReport} from "../shared/ipc.js";
+import type {AppInfo, NetworkDiagnostics, ShortcutKind, ShortcutStatus, StorageReport} from "../shared/ipc.js";
 import {STORAGE_ALLOWANCE_PRESETS_MB, type Prefs} from "../shared/prefs.js";
 import {ACCENT_PRESETS, THEMES, THEME_IDS, type ThemeId} from "../shared/themes.js";
 import {action, formatBytes, h, invoke} from "./dom.js";
@@ -34,6 +34,8 @@ export class SettingsPanel {
     private systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     private storageReport: StorageReport | null = null;
     private storageBusy = false;
+    private shortcuts: ShortcutStatus | null = null;
+    private shortcutError: string | null = null;
 
     constructor(
         private readonly nav: HTMLElement,
@@ -334,7 +336,9 @@ export class SettingsPanel {
                 "Tray",
                 this.row("Show tray icon", "Quick access to Calyx from the system tray.", this.toggle("tray", t.enabled, (v) => void this.set({tray: {enabled: v}}))),
                 this.row("Keep running in the tray when closed", "Closing the window hides it instead of quitting.", this.toggle("close-tray", t.closeToTray, (v) => void this.set({tray: {closeToTray: v}}), !t.enabled)),
+                this.row("Minimise to the tray", "Minimising hides the window from the taskbar; click the tray icon to bring it back.", this.toggle("min-tray", t.minimizeToTray, (v) => void this.set({tray: {minimizeToTray: v}}), !t.enabled)),
             ),
+            this.shortcutsGroup(),
             this.group(
                 "Startup",
                 this.row("Launch at login", this.info.packaged ? "Start Calyx when you sign in to your computer." : "Available in the installed app only.", this.toggle("login", this.prefs.startup.launchAtLogin, (v) => void this.set({startup: {launchAtLogin: v}}), !this.info.packaged)),
@@ -347,6 +351,46 @@ export class SettingsPanel {
                   )
                 : h("span"),
         ];
+    }
+
+    private shortcutsGroup(): HTMLElement {
+        const s = this.shortcuts;
+        if (!s) {
+            void invoke<ShortcutStatus>("shortcuts:status").then((r) => {
+                this.shortcuts = r;
+                if (this.section === "window") this.renderPage(true);
+            });
+            return this.group("Shortcuts", this.row("Checking shortcuts…", null, null));
+        }
+        const win = s.platform === "win32";
+        const change = (kind: ShortcutKind, on: boolean) =>
+            void invoke<ShortcutStatus>("shortcuts:set", kind, on)
+                .then((r) => {
+                    this.shortcuts = r;
+                    this.shortcutError = null;
+                })
+                .catch((e: Error) => {
+                    this.shortcutError = e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+                })
+                .finally(() => this.renderPage(true));
+        const btn = (kind: ShortcutKind, present: boolean) =>
+            h("button", {class: "btn", "data-key": `sc-${kind}`, disabled: !s.canManage, on: {click: () => change(kind, !present)}}, present ? "Remove" : "Add");
+        const launcherLabel = win ? "Start menu shortcut" : "Application launcher entry";
+        const launcherDesc = s.launcherManagedBySystem
+            ? "Installed by the Calyx package and managed by your package manager."
+            : win
+              ? "Shows Calyx in the Start menu and Windows search."
+              : "Shows Calyx in your launcher (for example Omarchy's app menu).";
+        return this.group(
+            "Shortcuts",
+            this.row("Desktop shortcut", s.desktop ? "A Calyx icon is on your desktop." : "No Calyx icon on your desktop.", btn("desktop", s.desktop)),
+            this.row(launcherLabel, launcherDesc, s.launcherManagedBySystem ? h("span", {class: "row-desc"}, "Installed") : btn("launcher", s.launcher)),
+            win
+                ? this.row("Taskbar", "Windows only lets you pin apps yourself: right-click the Calyx button on the taskbar while Calyx is open and choose Pin to taskbar.", null)
+                : this.row("Dock / panel", "Pin Calyx from your desktop environment's launcher if it supports pinning.", null),
+            !s.canManage ? this.note("Shortcuts can be managed in the installed app only (this is a development build).") : h("span"),
+            this.shortcutError ? this.note(this.shortcutError, true) : h("span"),
+        );
     }
 
     private downloads(): Node[] {
@@ -618,6 +662,21 @@ export class SettingsPanel {
                     h("dt", null, "Installed in"),
                     h("dd", {class: "mono"}, i.installDir),
                 ),
+            ),
+            this.group(
+                "Updates",
+                this.row(
+                    "Check for updates",
+                    "Opens the Calyx releases page in your browser. Calyx never checks for updates in the background.",
+                    h("button", {class: "btn", on: {click: () => void action("check-updates")}}, "Open releases page"),
+                ),
+                i.canInstallUpdate
+                    ? this.row(
+                          "Install update from file",
+                          "Choose a Calyx-Setup file you downloaded. If SHA256SUMS-windows.txt is in the same folder, the installer is verified first.",
+                          h("button", {class: "btn", on: {click: () => void action("install-update")}}, "Choose installer…"),
+                      )
+                    : h("span"),
             ),
             this.group("Keyboard shortcuts", h("div", {class: "shortcuts"}, ...sc.flatMap(([a, k]) => [h("span", null, a), h("kbd", null, k)]))),
             this.group(
