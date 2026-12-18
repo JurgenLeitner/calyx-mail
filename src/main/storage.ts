@@ -109,6 +109,9 @@ const rmQuiet = (p: string): void => {
  * - Removes engine caches if a cleanup was scheduled in the previous session.
  */
 export const runStartupCleanup = (dataDir: string): void => {
+    // Chromium's paged-out blobs (decrypted downloads can land here briefly); never needed across runs.
+    rmQuiet(path.join(dataDir, "Partitions", "proton", "blob_storage"));
+    rmQuiet(path.join(dataDir, "blob_storage"));
     rmQuiet(path.join(dataDir, "Crashpad", "reports"));
     rmQuiet(path.join(dataDir, "Crashpad", "pending"));
     rmQuiet(path.join(dataDir, "Crashpad", "completed"));

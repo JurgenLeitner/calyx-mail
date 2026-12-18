@@ -344,6 +344,8 @@ try {
         fs.writeFileSync(path.join(out, "viewer-disk-growth.json"), JSON.stringify({before, after, growth, attachmentBytes: big[2].length, cycles: 5, changed}, null, 2));
         if (growth >= 1024 * 1024) console.log("       grew:", JSON.stringify(changed.slice(0, 8)));
         assert.ok(growth < 1024 * 1024, `profile grew by ${growth} bytes after 5 × ${big[2].length}-byte previews`);
+        const paged = Object.keys(fileSizes(profile)).filter((f) => /blob_storage/.test(f));
+        assert.deepEqual(paged, [], "decrypted attachment blobs must not remain paged to disk");
         assert.deepEqual(markerHits(profile), []);
     });
 
