@@ -22,6 +22,7 @@ desktop integration and tight control over local storage.
 - **Safe mode** — one click returns to Proton's standard interface if a Proton update ever conflicts with the styling.
 
 Windows 11 and Arch Linux (including Omarchy / Hyprland, Wayland) are supported.
+A macOS build (Apple Silicon and Intel, macOS 12 or later) is new and still being tested.
 
 ## Install
 
@@ -30,6 +31,7 @@ See [docs/INSTALL.md](docs/INSTALL.md). In short:
 | Platform | Package |
 |---|---|
 | Windows 11 | `Calyx-Setup-<version>.exe` (asks where to install, proposes `D:\Programs\Calyx`) or `Calyx-Portable-<version>.exe` |
+| macOS 12+ (testing) | `Calyx-<version>-mac-arm64.dmg` (Apple Silicon) or `Calyx-<version>-mac-x64.dmg` (Intel). Not notarised: see INSTALL.md for the one-time approval |
 | Arch Linux | `calyx-<version>-x64.pacman` (`sudo pacman -U …`), `Calyx-<version>-x86_64.AppImage`, or `packaging/arch/PKGBUILD` |
 
 Packages are attached to the [releases](https://github.com/JurgenLeitner/calyx-mail/releases) of this repository.

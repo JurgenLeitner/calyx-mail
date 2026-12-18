@@ -133,3 +133,5 @@ security model is exactly the one Proton ships.
 | 2026-12-18 | Updates: manual check (opens releases page) and install-from-file with SHA-256 check; no background updater | Private repository; no background network activity |
 | 2026-12-18 | Attachment viewer: capture Proton's decrypted blob via isolated world 1003, keep in memory, render in sandboxed window + cross-origin sandboxed iframe with bundled pdf.js / docx-preview / SheetJS / fflate | Local-only processing, Proton's own decryption, no persistent cache; Proton's preview stays available (setting) |
 | 2026-12-18 | Simplified home-made PPTX renderer instead of a library | No maintained, script-free PPTX renderer fit for a sandbox; text, pictures and tables are enough for preview |
+| 2026-12-18 | macOS build via GitHub Actions; ad-hoc codesign after fuses, no notarisation | No Apple Developer account; free CI on the public repo; signature still covers the whole bundle |
+| 2026-12-18 | Repository public; rulesets block deletion/force-push of `main` and deletion/moving of `v*` tags | A moved tag would rebuild a release and break its published checksums |

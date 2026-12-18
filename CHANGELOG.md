@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **macOS version (testing)** for Apple Silicon and Intel, macOS 12+: standard app menu
+  (so ⌘C/⌘V, ⌘Q, ⌘H work), traffic lights in Calyx's title bar, window hides to the
+  Dock on close, monochrome menu-bar icon, Dock unread badge, ⌘ shortcuts throughout,
+  Keychain-protected cookies. Built, ad-hoc signed and tested on GitHub's Macs; not
+  notarised (one-time approval in System Settings). Tester guide: docs/MAC_TESTING.md.
+
+### Changed
+- Repository is public: `main` and release tags are protected against deletion and
+  rewriting; private vulnerability reporting, secret scanning and Dependabot alerts on.
+
 ## 1.1.0 — 2026-12-18
 
 ### Added

@@ -46,8 +46,8 @@ security-sensitive work, unchanged; Calyx adds presentation only.**
 * **Electron fuses** (set at package time): `RunAsNode` off,
   `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off,
   `EnableEmbeddedAsarIntegrityValidation` on, `OnlyLoadAppFromAsar` on,
-  **`EnableCookieEncryption` on** (cookies encrypted with DPAPI on Windows and the
-  Secret Service / KWallet keyring on Linux), `GrantFileProtocolExtraPrivileges` off.
+  **`EnableCookieEncryption` on** (cookies encrypted with DPAPI on Windows, the
+  login Keychain on macOS and the Secret Service / KWallet keyring on Linux), `GrantFileProtocolExtraPrivileges` off.
 * No `executeJavaScript` in the Proton main world. Two read-only probes run in
   isolated worlds: one checks for the presence of layout class names, one counts
   IndexedDB databases named `ES:*:DB` (Proton search index). Neither reads content.
@@ -104,6 +104,14 @@ you click one. Calyx never talks to Proton's API itself and never sees keys.
   in the access-restricted temp folder) and deletes it when the viewer closes.
 * All renderer libraries are bundled (see NOTICE.md); no cloud viewer, conversion
   service or AI is involved.
+
+## macOS builds
+
+The Mac app is signed **ad hoc** (`codesign -s -`) after the fuses are flipped, so
+its code signature covers the whole bundle and macOS detects any later change,
+but it carries no Apple Developer ID and is not notarised: Gatekeeper asks the
+user to approve it once (docs/INSTALL.md). Notarisation would need a paid Apple
+Developer account. No hardened runtime and no extra entitlements are requested.
 
 ## Updates
 

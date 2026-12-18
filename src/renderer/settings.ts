@@ -335,19 +335,27 @@ export class SettingsPanel {
     private windowPage(): Node[] {
         const t = this.prefs.tray;
         const linux = this.info.platform === "linux";
+        const mac = this.info.platform === "darwin";
         return [
             ...this.header("Window & startup", "Desktop integration. Calyx runs no background services of its own."),
-            this.group(
-                "Tray",
-                this.row("Show tray icon", "Quick access to Calyx from the system tray.", this.toggle("tray", t.enabled, (v) => void this.set({tray: {enabled: v}}))),
-                this.row("Keep running in the tray when closed", "Closing the window hides it instead of quitting.", this.toggle("close-tray", t.closeToTray, (v) => void this.set({tray: {closeToTray: v}}), !t.enabled)),
-                this.row("Minimise to the tray", "Minimising hides the window from the taskbar; click the tray icon to bring it back.", this.toggle("min-tray", t.minimizeToTray, (v) => void this.set({tray: {minimizeToTray: v}}), !t.enabled)),
-            ),
+            mac
+                ? this.group(
+                      "Menu bar",
+                      this.row("Show icon in the menu bar", "Quick access to Calyx from the menu bar.", this.toggle("tray", t.enabled, (v) => void this.set({tray: {enabled: v}}))),
+                      this.row("Closing the window", "Calyx keeps running in the Dock when you close its window, like Mail. Quit with ⌘Q.", null),
+                      this.row("Minimise to the menu bar", "Minimising hides the window instead of putting it in the Dock; click the menu-bar icon or the Dock icon to bring it back.", this.toggle("min-tray", t.minimizeToTray, (v) => void this.set({tray: {minimizeToTray: v}}), !t.enabled)),
+                  )
+                : this.group(
+                      "Tray",
+                      this.row("Show tray icon", "Quick access to Calyx from the system tray.", this.toggle("tray", t.enabled, (v) => void this.set({tray: {enabled: v}}))),
+                      this.row("Keep running in the tray when closed", "Closing the window hides it instead of quitting.", this.toggle("close-tray", t.closeToTray, (v) => void this.set({tray: {closeToTray: v}}), !t.enabled)),
+                      this.row("Minimise to the tray", "Minimising hides the window from the taskbar; click the tray icon to bring it back.", this.toggle("min-tray", t.minimizeToTray, (v) => void this.set({tray: {minimizeToTray: v}}), !t.enabled)),
+                  ),
             this.shortcutsGroup(),
             this.group(
                 "Startup",
                 this.row("Launch at login", this.info.packaged ? "Start Calyx when you sign in to your computer." : "Available in the installed app only.", this.toggle("login", this.prefs.startup.launchAtLogin, (v) => void this.set({startup: {launchAtLogin: v}}), !this.info.packaged)),
-                this.row("Start hidden in the tray", "When launched at login, start minimised to the tray.", this.toggle("start-min", t.startMinimized, (v) => void this.set({tray: {startMinimized: v}}), !t.enabled)),
+                this.row(mac ? "Start hidden" : "Start hidden in the tray", mac ? "When launched at login, start without showing the window." : "When launched at login, start minimised to the tray.", this.toggle("start-min", t.startMinimized, (v) => void this.set({tray: {startMinimized: v}}), !t.enabled)),
             ),
             linux
                 ? this.group(
