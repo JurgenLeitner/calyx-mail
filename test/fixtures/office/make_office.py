@@ -119,6 +119,7 @@ def make_xlsx(path):
     s2["B2"] = "=COUNTA(Sales!A2:A5)"
     s2["A3"] = "Max quarter"
     s2["B3"] = "=MAX(Sales!B7:E7)"
+    wb.properties.creator = wb.properties.lastModifiedBy = "Calyx tests"
     wb.save(path)
 
 
@@ -246,6 +247,9 @@ def make_pptx(path):
     el.getparent().remove(el)
     prs.slide_master.shapes._spTree.append(el)
 
+    cp = prs.core_properties
+    cp.author = cp.last_modified_by = "Calyx tests"
+    cp.comments = "Synthetic test file"
     prs.save(path)
     _add_smartart(path)
 
