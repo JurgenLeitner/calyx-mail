@@ -125,7 +125,7 @@ export const isNewerVersion = (candidate: string, current: string): boolean => {
 };
 
 /** "Calyx-Setup-1.2.3.exe" → "1.2.3". Exported for tests. */
-export const installerVersion = (file: string): string | null => /^Calyx-Setup-(\d+\.\d+\.\d+)\.exe$/i.exec(path.basename(file))?.[1] ?? null;
+export const installerVersion = (file: string): string | null => /^Calyx-Setup-(\d+\.\d+\.\d+)\.exe$/i.exec(path.win32.basename(file))?.[1] ?? null;
 
 const sha256 = async (file: string): Promise<string> => {
     const hash = crypto.createHash("sha256");
