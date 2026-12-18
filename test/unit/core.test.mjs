@@ -236,7 +236,7 @@ test("preview temp files are classified and the viewer preload allow-list is nar
     assert.ok(!/prefs:|app:action|storage:/.test(pre), "viewer preload must not expose shell channels");
 });
 
-test("mailbox extras: on for Windows/Linux, only the settings gear is removed on macOS", () => {
+test("mailbox extras: all on for Windows/Linux; macOS gets dates and message windows only", () => {
     const p = prefs.defaultPrefs();
     for (const platform of ["win32", "linux"]) {
         const x = prefs.mailboxExtras(p, platform);
@@ -251,8 +251,9 @@ test("mailbox extras: on for Windows/Linux, only the settings gear is removed on
         assert.doesNotMatch(layout, /url\(|@import/);
     }
     const mac = css.buildLayoutCss(p, "darwin");
-    assert.doesNotMatch(mac, /cta:|toggle-labels|data-calyx|calyx-list-width/);
-    assert.ok(Object.values(prefs.mailboxExtras(p, "darwin")).every((v) => v === false));
+    assert.doesNotMatch(mac, /cta:|toggle-labels|calyx-list-width/);
+    assert.match(mac, /data-calyx-date/);
+    assert.deepEqual(prefs.mailboxExtras(p, "darwin"), {listDates: true, labelsFirst: false, hideUpsell: false, doubleClickWindow: true, wideResize: false});
     // The gear is hidden everywhere (base layer).
     assert.match(css.buildBaseCss(p), /settings-drawer-app-button:settings-icon/);
 

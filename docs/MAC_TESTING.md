@@ -33,6 +33,8 @@ Tick what works, describe what doesn't.
 - [ ] Quit and reopen: still signed in. macOS may ask once about "Calyx Safe Storage" in the Keychain — say *Always Allow*.
 - [ ] Read, write and send a message. In the composer ⌘C / ⌘V / ⌘X / ⌘A / ⌘Z work.
 - [ ] Links in e-mails open in your normal browser.
+- [ ] The message list shows dates like "16 Dec" instead of "Yesterday" or weekday names (Proton set to English).
+- [ ] Double-clicking a message opens it in a window of its own; double-clicking it again brings that window forward.
 
 **Attachments** (send yourself an e-mail with a PDF, a Word file and a picture)
 - [ ] Clicking an attachment opens it in its own window; you can open two at once.

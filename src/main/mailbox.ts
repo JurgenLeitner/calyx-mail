@@ -217,7 +217,7 @@ export class MailboxHelper {
     }
 
     private inject(wc: WebContents, reader: boolean): void {
-        if (wc.isDestroyed() || process.platform === "darwin") return;
+        if (wc.isDestroyed()) return;
         try {
             if (new URL(wc.getURL()).hostname !== "mail.proton.me") return;
         } catch {
@@ -228,7 +228,6 @@ export class MailboxHelper {
     }
 
     attach(wc: WebContents, reader = false): void {
-        if (process.platform === "darwin") return;
         this.attached.add(wc);
         wc.once("destroyed", () => this.attached.delete(wc));
         wc.on("dom-ready", () => this.inject(wc, reader));

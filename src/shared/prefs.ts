@@ -38,7 +38,8 @@ export interface Prefs {
     layout: {
         sidebarCollapsed: boolean;
         readingWidth: ReadingWidth;
-        // The following apply on Windows and Linux only (see mailboxExtras).
+        // Mailbox extras (see mailboxExtras): dates and message windows on every platform,
+        // the rest on Windows and Linux only.
         /** "actual": show real dates in the message list instead of "Yesterday" / weekday names. */
         listDates: "actual" | "proton";
         /** Folder sidebar: Labels, then Folders, right below Starred. */
@@ -315,18 +316,19 @@ export interface MailboxExtras {
 }
 
 /**
- * Mailbox additions that are active on this platform. On macOS only Proton's
- * settings gear is removed (always, see buildBaseCss); everything else keeps
- * Proton's own behaviour there.
+ * Mailbox additions that are active on this platform. Actual dates and message
+ * windows apply everywhere; on macOS the sidebar order, the upgrade button and the
+ * separator keep Proton's own behaviour. (Proton's settings gear is removed on every
+ * platform, see buildBaseCss.)
  */
 export const mailboxExtras = (prefs: Prefs, platform: string): MailboxExtras => {
     const on = platform !== "darwin";
     const l = prefs.layout;
     return {
-        listDates: on && l.listDates === "actual",
+        listDates: l.listDates === "actual",
         labelsFirst: on && l.labelsFirst,
         hideUpsell: on && l.hideUpsell,
-        doubleClickWindow: on && l.doubleClickWindow,
+        doubleClickWindow: l.doubleClickWindow,
         wideResize: on && l.wideResize,
     };
 };

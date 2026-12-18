@@ -17,9 +17,9 @@ desktop integration and tight control over local storage.
 - **Six designed themes** (Linen, Porcelain, Sage, Dusk, Graphite, Evergreen),
   accent colours, density, list highlighting styles, interface scale,
   automatic light/dark switching.
-- **Mailbox extras** (Windows and Linux, each optional) — actual dates instead of
-  "Yesterday", Labels before Folders, a wider-ranging column separator,
-  double-click to open a message in its own window, no upgrade offers.
+- **Mailbox extras** (each optional) — actual dates instead of "Yesterday" and
+  double-click to open a message in its own window; on Windows and Linux also
+  Labels before Folders, a wider-ranging column separator and no upgrade offers.
 - **Storage control** — managed allowance (100 MB / 250 MB / 500 MB / 1 GB / custom),
   live breakdown, one-click cleanup.
 - **No AI, no telemetry, no analytics.** Proton's own diagnostics endpoints and AI assistant are blocked by default.

@@ -51,7 +51,7 @@ security-sensitive work, unchanged; Calyx adds presentation only.**
 * No `executeJavaScript` in the Proton main world. Two read-only probes run in
   isolated worlds: one checks for the presence of layout class names, one counts
   IndexedDB databases named `ES:*:DB` (Proton search index). Neither reads content.
-* **Mailbox helper (Windows and Linux, isolated world 1004).** Proton's own scripts
+* **Mailbox helper (isolated world 1004).** Proton's own scripts
   can neither see nor call it. It reads only the full date Proton already puts on
   each list date (`<time datetime>`) and writes a short label into a data attribute
   that Calyx's CSS displays, the message ID of a double-clicked list row, and the
