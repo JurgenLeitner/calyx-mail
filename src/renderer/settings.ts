@@ -7,7 +7,9 @@ import {platformKeys} from "../shared/keys.js";
 import {action, formatBytes, h, invoke} from "./dom.js";
 import {setIcon, type IconName} from "./icons.js";
 
-type SectionId = "appearance" | "mailbox" | "notifications" | "window" | "downloads" | "storage" | "privacy" | "about";
+const REPO_URL = "https://github.com/JurgenLeitner/calyx-mail";
+
+export type SectionId = "appearance" | "mailbox" | "notifications" | "window" | "downloads" | "storage" | "privacy" | "about";
 
 const SECTIONS: Array<{id: SectionId; label: string; icon: IconName}> = [
     {id: "appearance", label: "Appearance", icon: "palette"},
@@ -675,6 +677,30 @@ export class SettingsPanel {
 
     // ------------------------------------------------------------------ about
 
+    /** Collapsible full GPL text, loaded from the copy shipped inside the app on first open. */
+    private licenceText(): HTMLElement {
+        const pre = h("pre", {class: "licence-text"}, "Loading…");
+        let loaded = false;
+        const details: HTMLDetailsElement = h(
+            "details",
+            {
+                class: "licence",
+                on: {
+                    toggle: () => {
+                        if (!details.open || loaded) return;
+                        loaded = true;
+                        void invoke<string>("app:licence").then((text) => {
+                            pre.textContent = text || `The licence text is not included in this build. Read it at ${REPO_URL}/blob/main/LICENSE`;
+                        });
+                    },
+                },
+            },
+            h("summary", null, "Full licence text (GNU General Public License v3)"),
+            pre,
+        );
+        return details;
+    }
+
     private about(): Node[] {
         const i = this.info;
         const sc: Array<[string, string]> = [
@@ -728,10 +754,21 @@ export class SettingsPanel {
                 h(
                     "ul",
                     {class: "bullet-list"},
-                    h("li", null, "Calyx is licensed under GPL-3.0-or-later."),
+                    h("li", null, "Calyx is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3 or (at your option) any later version."),
+                    h(
+                        "li",
+                        null,
+                        "Calyx comes with ABSOLUTELY NO WARRANTY, to the extent permitted by law, and its authors accept no liability for its use. See sections 15 and 16 of the licence below.",
+                    ),
                     h("li", null, "Architecture informed by ElectronMail (GPL-3.0, © Vladimir Yakovlev) and Proton's WebClients (GPL-3.0, © Proton AG). See NOTICE.md."),
                     h("li", null, "Inter typeface © The Inter Project Authors, SIL Open Font License 1.1."),
                     h("li", null, "Proton and Proton Mail are trademarks of Proton AG."),
+                ),
+                this.licenceText(),
+                this.row(
+                    "Source code",
+                    "Calyx's complete source code is available on GitHub.",
+                    h("button", {class: "btn", on: {click: () => void invoke("app:open-link", REPO_URL)}}, "Open on GitHub"),
                 ),
             ),
         ];

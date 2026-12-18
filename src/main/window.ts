@@ -50,6 +50,7 @@ export class MainWindow {
             status: "loading",
             statusDetail: "",
             settingsOpen: false,
+            settingsSection: null,
             safeMode: deps.safeMode(),
             refinementsDegraded: false,
             storageWarning: null,

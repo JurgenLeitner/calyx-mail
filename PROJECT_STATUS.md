@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-18 — v1.1.0_
+_Last updated: 2026-12-18 — v1.2.0_
 
 ## Where things are
 
@@ -22,8 +22,8 @@ _Last updated: 2026-12-18 — v1.1.0_
 | M4 Testing & hardening | ✅ automated / ⏳ manual | Unit 14/14, E2E 15/15, packaged smoke pass; signed-in checklist in docs/TESTING.md pending (owner) |
 | M6 Desktop integration | ✅ automated / ⏳ manual | Minimise to tray, tray update items, shortcuts in Settings, installer shortcut page (compiled; install run by owner) |
 | M7 Attachment viewer | ✅ automated / ⏳ manual | In-memory capture via Proton's own decryption; sandboxed viewer windows; 25 e2e checks incl. disk use, crash and shutdown cleanup; signed-in check by owner |
-| M8 macOS | 🧪 testing | Mac adaptation on `feature/macos`; built, ad-hoc signed and e2e-tested on GitHub's macOS runners; hands-on test by a friend pending (docs/MAC_TESTING.md) |
-| M5 Packaging & release | ✅ | Windows NSIS + portable built locally and smoke-tested; Linux AppImage/pacman/tar.gz built and unit-tested on GitHub Actions (Ubuntu); v1.0.0 released; v1.0.1 (Settings refresh fix) released; v1.1.0 (tray, shortcuts, updates, attachment viewer) released |
+| M8 macOS | ✅ released in 1.2.0 / ⏳ manual | Mac adaptation merged from `feature/macos`; built, ad-hoc signed and e2e-tested on GitHub's macOS runners; hands-on test by a friend pending (docs/MAC_TESTING.md) |
+| M5 Packaging & release | ✅ | Windows NSIS + portable built locally and smoke-tested; Linux AppImage/pacman/tar.gz built and unit-tested on GitHub Actions (Ubuntu); v1.0.0 released; v1.0.1 (Settings refresh fix) released; v1.1.0 (tray, shortcuts, updates, attachment viewer) released; v1.2.0 (macOS, blob release fix, About and licence) released |
 
 ## Key technical decisions
 

@@ -1,7 +1,7 @@
 {
   "name": "calyx-mail",
   "productName": "Calyx",
-  "version": "1.2.0-beta.2",
+  "version": "1.2.0",
   "description": "Calyx — a lightweight, privacy-first desktop interface for Proton Mail",
   "private": true,
   "license": "GPL-3.0-or-later",

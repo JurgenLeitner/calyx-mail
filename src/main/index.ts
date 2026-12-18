@@ -202,7 +202,13 @@ async function bootstrap(): Promise<void> {
         show: () => mainWindow?.show(),
         settings: () => {
             mainWindow?.show();
-            mainWindow?.setState({settingsOpen: true});
+            mainWindow?.setState({settingsOpen: true, settingsSection: null});
+        },
+        about: () => {
+            mainWindow?.show();
+            // Reset first so a repeated request still switches the page if settings are already open.
+            mainWindow?.setState({settingsSection: null});
+            mainWindow?.setState({settingsOpen: true, settingsSection: "about"});
         },
         safeMode: () => void handleAction("enter-safe-mode"),
         checkUpdates: () => void handleAction("check-updates"),
@@ -358,7 +364,7 @@ async function handleAction(action: AppAction): Promise<void> {
             if (mw?.proton.webContents.navigationHistory.canGoBack()) mw.proton.webContents.navigationHistory.goBack();
             break;
         case "open-settings":
-            mw?.setState({settingsOpen: true});
+            mw?.setState({settingsOpen: true, settingsSection: null});
             break;
         case "close-settings":
             mw?.setState({settingsOpen: false});
@@ -452,6 +458,20 @@ const fromShell = (event: IpcMainInvokeEvent): boolean => {
     return !!mainWindow && event.sender === mainWindow.win.webContents && frameUrl.startsWith(`${UI_ORIGIN}/`);
 };
 
+/** Full GPL text shipped inside the app (electron-builder `files`), for the About page. */
+let licenceText: string | null = null;
+const readLicence = (): string => {
+    if (licenceText === null) {
+        try {
+            licenceText = fs.readFileSync(path.join(app.getAppPath(), "LICENSE"), "utf8");
+        } catch (e) {
+            log.warn("licence text unavailable", e);
+            return "";
+        }
+    }
+    return licenceText;
+};
+
 function registerIpc(): void {
     const handle = (channel: string, fn: (...args: unknown[]) => unknown) =>
         ipcMain.handle(channel, async (event, ...args) => {
@@ -497,6 +517,7 @@ function registerIpc(): void {
         const enabled = prefsStore.get().notifications.unreadBadge;
         applyUnreadBadge(mainWindow.win, enabled ? Math.max(0, Math.floor(count)) : 0, typeof dataUrl === "string" ? dataUrl : null);
     });
+    handle("app:licence", () => readLicence());
     handle("app:open-link", (url) => {
         // Only fixed documentation/source links from the About page.
         if (typeof url === "string" && /^https:\/\/(github\.com|proton\.me)\//.test(url)) openExternalSafely(url);

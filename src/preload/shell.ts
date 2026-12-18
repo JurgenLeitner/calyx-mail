@@ -18,6 +18,7 @@ const INVOKE = new Set([
     "diag:network",
     "badge:set",
     "app:open-link",
+    "app:licence",
     "shortcuts:status",
     "shortcuts:set",
 ]);

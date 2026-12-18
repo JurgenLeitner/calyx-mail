@@ -26,6 +26,7 @@ export class TrayController {
         private readonly handlers: {
             show: () => void;
             settings: () => void;
+            about: () => void;
             safeMode: () => void;
             checkUpdates: () => void;
             installUpdate: (() => void) | null;
@@ -69,6 +70,7 @@ export class TrayController {
             Menu.buildFromTemplate([
                 {label: `Show ${APP_NAME}`, click: () => this.handlers.show()},
                 {label: "Settings…", click: () => this.handlers.settings()},
+                {label: "About and licence…", click: () => this.handlers.about()},
                 {type: "separator"},
                 {label: "Restart in safe mode", click: () => this.handlers.safeMode()},
                 {type: "separator"},

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 — 2026-12-18
+
+Everything from the 1.2.0 test releases below, now a regular release for Windows,
+Linux and macOS, plus:
+
+### Added
+- **About and licence** in the tray menu: opens Settings → About. The Licences section
+  now states that Calyx is free software under GPL-3.0-or-later with no warranty and no
+  liability, shows the full licence text (shipped inside the app, so it works offline)
+  and links to the source code.
+
 ## 1.2.0-beta.2 — 2026-12-18 (test release for macOS)
 
 (1.2.0-beta.1 was tagged but never published: its macOS build failed a storage test.)

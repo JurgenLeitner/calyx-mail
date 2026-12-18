@@ -9,6 +9,7 @@ files:
   - dist/**/*
   - resources/**/*
   - package.json
+  - LICENSE
   - "!**/*.map"
 
 asar: true

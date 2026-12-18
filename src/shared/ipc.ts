@@ -16,6 +16,7 @@ export const INVOKE_CHANNELS = [
     "diag:network",
     "badge:set",
     "app:open-link",
+    "app:licence",
     "shortcuts:status",
     "shortcuts:set",
 ] as const;
@@ -61,6 +62,8 @@ export interface ShellState {
     /** Short, non-sensitive description of a load failure (e.g. "ERR_INTERNET_DISCONNECTED"). */
     statusDetail: string;
     settingsOpen: boolean;
+    /** Page to show when settings open (e.g. the tray's "About and licence"); null = last used. */
+    settingsSection: "about" | null;
     safeMode: boolean;
     /** Refinements requested by prefs but disabled because Proton's layout changed. */
     refinementsDegraded: boolean;
