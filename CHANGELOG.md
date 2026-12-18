@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0-beta.1 — 2026-12-18 (test release for macOS)
 
 ### Added
 - **macOS version (testing)** for Apple Silicon and Intel, macOS 12+: standard app menu
