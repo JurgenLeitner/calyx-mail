@@ -127,5 +127,6 @@ Chromium security release ships; Proton's web client updates itself.
 
 ## Reporting
 
-This is a private project; record issues in PROJECT_STATUS.md or private repository issues.
+Please report security problems privately through the repository's **Security → Report a vulnerability**
+page rather than in a public issue.
 Never paste mailbox content, credentials or session data into issues or logs.

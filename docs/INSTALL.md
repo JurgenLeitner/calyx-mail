@@ -1,7 +1,7 @@
 # Installing Calyx
 
-Download the packages from the latest release of the private repository
-(`gh release download --repo JurgenLeitner/calyx-mail` or the GitHub web UI)
+Download the packages from the [latest release](https://github.com/JurgenLeitner/calyx-mail/releases/latest)
+(or `gh release download --repo JurgenLeitner/calyx-mail`)
 and verify the SHA-256 checksums listed in the release notes.
 
 ## Windows 11

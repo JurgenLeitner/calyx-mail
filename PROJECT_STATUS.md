@@ -6,7 +6,7 @@ _Last updated: 2026-12-18 — v1.1.0_
 
 | Item | Location |
 |---|---|
-| Private repository | https://github.com/JurgenLeitner/calyx-mail (private) |
+| Repository | https://github.com/JurgenLeitner/calyx-mail |
 | Local working copy | `D:\Dev\calyx-mail` |
 | Reference clones (not part of repo) | `D:\Dev\_ref\electronmail`, `D:\Dev\_ref\webclients` (sparse) |
 | ElectronMail reference | branch `reference/electronmail` (unmodified), remote `electronmail-upstream` (push disabled) |

@@ -1,4 +1,4 @@
-# Maintainer: Calyx (private)
+# Maintainer: Calyx <calyx@localhost.invalid>
 # Repackages the prebuilt release tarball as a native Arch package.
 # Usage: place calyx-${pkgver}.tar.gz (from the GitHub release) next to this file, then: makepkg -si
 pkgname=calyx-bin

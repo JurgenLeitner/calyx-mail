@@ -5,7 +5,7 @@
   "description": "Calyx — a lightweight, privacy-first desktop interface for Proton Mail",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "author": "Calyx (private personal project)",
+  "author": "Calyx",
   "main": "dist/main/index.js",
   "desktopName": "calyx.desktop",
   "scripts": {

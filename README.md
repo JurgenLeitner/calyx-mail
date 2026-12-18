@@ -1,7 +1,8 @@
 # Calyx
 
 **A lightweight, privacy-first desktop interface for Proton Mail.**
-Private personal project — not affiliated with or endorsed by Proton AG.
+Independent personal project — **unofficial**, not affiliated with or endorsed by Proton AG.
+Licensed under the GNU GPL v3 or later (see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md)).
 
 Calyx is a redesigned desktop *window onto* Proton Mail, not a traditional
 mail client. It loads the official, current Proton Mail web application
@@ -31,7 +32,7 @@ See [docs/INSTALL.md](docs/INSTALL.md). In short:
 | Windows 11 | `Calyx-Setup-<version>.exe` (asks where to install, proposes `D:\Programs\Calyx`) or `Calyx-Portable-<version>.exe` |
 | Arch Linux | `calyx-<version>-x64.pacman` (`sudo pacman -U …`), `Calyx-<version>-x86_64.AppImage`, or `packaging/arch/PKGBUILD` |
 
-Packages are attached to the releases of this private repository.
+Packages are attached to the [releases](https://github.com/JurgenLeitner/calyx-mail/releases) of this repository.
 
 ## Use
 

@@ -1,6 +1,6 @@
 appId: app.calyx.mail
 productName: Calyx
-copyright: "Calyx — private personal project. GPL-3.0-or-later."
+copyright: "Calyx — independent personal project. GPL-3.0-or-later."
 directories:
   output: release
   buildResources: build
