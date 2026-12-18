@@ -165,6 +165,58 @@ const injectAttachments = async (proton) => {
             footer.append(item);
         }
         document.body.append(footer);
+
+        // Imitates the attachment chips under a message in Proton's list: a click opens Proton's preview
+        // (a portal on <body>) whose Download button saves the file.
+        window.protonChipPreviews = [];
+        const row = document.createElement("div");
+        row.dataset.shortcutTarget = "item-container";
+        row.dataset.elementId = "synthCHIPS01";
+        row.addEventListener("click", () => (window.protonRowOpened = (window.protonRowOpened ?? 0) + 1));
+        const chips = document.createElement("div");
+        chips.dataset.testid = "attachment-thumbnails";
+        for (const f of files.filter((x) => ["Report.pdf", "Minutes.docx", "Budget.xlsx"].includes(x.name))) {
+            const chip = document.createElement("button");
+            chip.dataset.testid = "attachment-thumbnail";
+            chip.className = "attachment-thumbnail";
+            const label = document.createElement("span");
+            label.className = "attachment-thumbnail-name";
+            label.textContent = f.name;
+            chip.append(label);
+            chip.addEventListener("click", (e) => {
+                e.stopPropagation();
+                document.querySelector('[data-testid="file-preview"]')?.remove();
+                const fp = document.createElement("div");
+                fp.dataset.testid = "file-preview";
+                fp.style.cssText = "position:fixed;inset:0;background:#333;color:#fff";
+                fp.textContent = `Proton preview of ${f.name}`;
+                const dl = document.createElement("button");
+                dl.dataset.testid = "file-preview:actions:download";
+                const close = document.createElement("button");
+                close.dataset.testid = "preview:button:close";
+                close.addEventListener("click", () => fp.remove());
+                const record = {name: f.name, visibleAtDownload: null};
+                window.protonChipPreviews.push(record);
+                dl.addEventListener("click", () => {
+                    record.visibleAtDownload = getComputedStyle(fp).opacity !== "0";
+                    const bin = atob(f.b64);
+                    const bytes = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    const url = URL.createObjectURL(new Blob([bytes], {type: f.mime}));
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = f.name;
+                    a.dispatchEvent(new MouseEvent("click"));
+                    setTimeout(() => URL.revokeObjectURL(url), 40000);
+                });
+                fp.append(dl, close);
+                // Proton renders the preview a moment after the click.
+                setTimeout(() => document.body.append(fp), 50);
+            });
+            chips.append(chip);
+        }
+        row.append(chips);
+        document.body.append(row);
     }, payload);
     return proton;
 };
@@ -212,6 +264,21 @@ try {
         assert.equal(await proton.evaluate(() => window.protonPreviewOpened), 0);
         assert.match(await v1.locator("#file-meta").textContent(), /^PDF document · \d/);
         assert.equal(await v1.title(), "Board report.pdf — Calyx Viewer");
+    });
+
+    await check("attachment chips in the message list open the viewer, Proton's preview stays hidden", async () => {
+        const before = viewers(app);
+        await proton.locator('[data-testid="attachment-thumbnail"]', {hasText: "Minutes.docx"}).click();
+        const v = await waitNewViewer(app, before);
+        await waitShown(v, "Minutes.docx");
+        const rec = await proton.evaluate(() => window.protonChipPreviews);
+        assert.deepEqual(rec, [{name: "Minutes.docx", visibleAtDownload: false}]);
+        await until(async () => (await proton.locator('[data-testid="file-preview"]').count()) === 0, 5000, "Proton preview closed");
+        assert.equal(await proton.evaluate(() => window.protonRowOpened ?? 0), 0, "the click did not open the message");
+        // The viewer's file list holds the message's other chips.
+        await switchTo(v, "Budget.xlsx");
+        assert.match(await frameText(v), /98765/);
+        await v.close();
     });
 
     await check("PDF renders locally with selectable text, pages, zoom and search", async () => {
