@@ -35,6 +35,7 @@ const emptyBreakdown = (): StorageBreakdown => ({
     siteDataCookies: 0,
     serviceWorker: 0,
     temp: 0,
+    previewTemp: 0,
     logs: 0,
     crashReports: 0,
     preferences: 0,
@@ -46,6 +47,7 @@ export const classify = (segments: string[]): keyof StorageBreakdown => {
     const has = (s: string) => segments.includes(s);
     const last = segments[segments.length - 1] ?? "";
     if (has("Crashpad") || has("crashDumps")) return "crashReports";
+    if (segments[0] === "Preview Temp") return "previewTemp";
     if (has("logs")) return "logs";
     if (segments.length === 1 && last === "preferences.json") return "preferences";
     if (has("Cache") || has("Cache_Data")) return "httpCache";
@@ -111,6 +113,8 @@ export const runStartupCleanup = (dataDir: string): void => {
     rmQuiet(path.join(dataDir, "Crashpad", "pending"));
     rmQuiet(path.join(dataDir, "Crashpad", "completed"));
     rmQuiet(path.join(dataDir, "crashDumps"));
+    // Attachment-preview temporary files left by a crash or forced termination.
+    rmQuiet(path.join(dataDir, "Preview Temp"));
 
     const marker = path.join(dataDir, PENDING_FILE);
     if (!fs.existsSync(marker)) return;
@@ -137,6 +141,8 @@ export interface StorageDeps {
     shellSession: () => Session;
     protonContents: () => WebContents | null;
     prefs: () => Prefs;
+    previews: () => {openViewers: number; inMemoryBytes: number};
+    clearPreviews: () => void;
 }
 
 export class StorageManager {
@@ -189,6 +195,7 @@ export class StorageManager {
             installSize: this.installSizeCache,
             installDir,
             overAllowance: total > allowanceBytes,
+            previews: this.deps.previews(),
         };
         return this.lastReport;
     }
@@ -213,6 +220,9 @@ export class StorageManager {
             case "search":
                 // Proton's optional message-content search index lives in mail.proton.me IndexedDB.
                 await proton.clearStorageData({origin: "https://mail.proton.me", storages: ["indexdb"]});
+                break;
+            case "previews":
+                this.deps.clearPreviews();
                 break;
             case "logs":
                 for (const f of ["calyx.log", "calyx.log.1"]) {

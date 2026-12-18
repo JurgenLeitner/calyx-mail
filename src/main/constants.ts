@@ -7,6 +7,9 @@ export const APP_ID = "app.calyx.mail";
 /** Persistent partition for the Proton session (cookies, local storage). */
 export const PROTON_PARTITION = "persist:proton";
 
+/** In-memory (non-persistent) partition for attachment viewer windows. */
+export const PREVIEW_PARTITION = "calyx-preview";
+
 export const PROTON_ENTRY_URL = "https://mail.proton.me/";
 
 /** Hosts the Proton view may navigate to in-app. Everything else opens in the default browser. */

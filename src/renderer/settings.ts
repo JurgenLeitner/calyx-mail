@@ -13,7 +13,7 @@ const SECTIONS: Array<{id: SectionId; label: string; icon: IconName}> = [
     {id: "mailbox", label: "Mailbox layout", icon: "layout"},
     {id: "notifications", label: "Notifications", icon: "bell"},
     {id: "window", label: "Window & startup", icon: "window"},
-    {id: "downloads", label: "Downloads", icon: "download"},
+    {id: "downloads", label: "Attachments", icon: "paperclip"},
     {id: "storage", label: "Storage", icon: "database"},
     {id: "privacy", label: "Privacy & security", icon: "shield"},
     {id: "about", label: "About", icon: "info"},
@@ -396,9 +396,28 @@ export class SettingsPanel {
     private downloads(): Node[] {
         const d = this.prefs.downloads;
         return [
-            ...this.header("Downloads", "Attachments are downloaded only when you choose to, straight to your chosen folder. They are never cached by Calyx and never opened automatically."),
+            ...this.header(
+                "Attachments",
+                "Attachments are fetched from Proton only when you open or download them, and decrypted by Proton's own code. Calyx keeps no copy of them.",
+            ),
             this.group(
-                null,
+                "Preview",
+                this.row(
+                    "Open attachments in the Calyx viewer",
+                    "Clicking an attachment in an open e-mail shows it in its own window, held in memory only, without saving a file. Turn off to use Proton's built-in preview.",
+                    this.toggle("att-click", this.prefs.attachments.openOnClick, (v) => void this.set({attachments: {openOnClick: v}})),
+                ),
+                this.row(
+                    "Proton's Download buttons open the viewer too",
+                    "Off: Proton's Download buttons save the file, as below. On: they open the viewer first, and you save from there.",
+                    this.toggle("att-dl", this.prefs.attachments.downloadsOpenViewer, (v) => void this.set({attachments: {downloadsOpenViewer: v}})),
+                ),
+                this.note(
+                    "The viewer shows PDF, Word, Excel, PowerPoint (simplified), images, text, CSV, audio, video, HTML (without scripts or remote content) and archive listings, all on this device. Nothing is sent anywhere, macros and scripts never run, and closing the viewer releases the file. Other formats can be downloaded or opened in another app.",
+                ),
+            ),
+            this.group(
+                "Saving",
                 this.row("When saving an attachment", null, this.segmented("dl-mode", [["ask", "Ask where to save"], ["folder", "Save to folder"]], d.mode, (v) => void this.set({downloads: {mode: v}}))),
                 this.row(
                     "Download folder",
@@ -419,7 +438,7 @@ export class SettingsPanel {
     private storage(): Node[] {
         const s = this.prefs.storage;
         const container = h("div", null, h("div", {class: "card meter-wrap"}, h("div", {class: "row-desc"}, "Measuring…")));
-        const refresh = async (clear?: "cache" | "temp" | "search" | "logs") => {
+        const refresh = async (clear?: "cache" | "temp" | "search" | "logs" | "previews") => {
             if (this.storageBusy) return;
             this.storageBusy = true;
             try {
@@ -482,7 +501,7 @@ export class SettingsPanel {
         ];
     }
 
-    private storageMeter(r: StorageReport, refresh: (k?: "cache" | "temp" | "search" | "logs") => Promise<void>): Node {
+    private storageMeter(r: StorageReport, refresh: (k?: "cache" | "temp" | "search" | "logs" | "previews") => Promise<void>): Node {
         const b = r.breakdown;
         const siteData = b.siteDataLocalStorage + b.siteDataSessionStorage + b.siteDataCookies + b.serviceWorker;
         const segments: Array<[string, number, string]> = [
@@ -490,7 +509,7 @@ export class SettingsPanel {
             ["Engine caches (code, GPU)", b.codeCache + b.gpuCache, "color-mix(in oklab, var(--c-accent) 55%, var(--c-reader))"],
             ["Proton databases (IndexedDB)", b.siteDataIndexedDb, "var(--c-info)"],
             ["Sign-in & site data", siteData, "var(--c-success)"],
-            ["Temporary & crash files", b.temp + b.crashReports, "var(--c-warning)"],
+            ["Temporary & crash files", b.temp + b.crashReports + b.previewTemp, "var(--c-warning)"],
             ["Logs & settings", b.logs + b.preferences, "var(--c-text-hint)"],
             ["Other engine files", b.other, "var(--c-strong)"],
         ];
@@ -506,7 +525,7 @@ export class SettingsPanel {
             ...segments.map(([name, v, c]) => h("div", {class: "legend-row"}, h("span", {class: "dot", style: {background: c}}), h("span", {class: "name"}, name), h("span", {class: "val"}, formatBytes(v)))),
         );
         const pct = Math.round((r.total / r.allowanceBytes) * 100);
-        const busy = (btn: HTMLButtonElement, kind: "cache" | "temp" | "search" | "logs") => {
+        const busy = (btn: HTMLButtonElement, kind: "cache" | "temp" | "search" | "logs" | "previews") => {
             btn.disabled = true;
             void refresh(kind);
         };
@@ -516,7 +535,7 @@ export class SettingsPanel {
                 : this.note("Proton's content-search index is present but not allowed in Calyx. Turn off “Search message content” in Proton's Settings → Messages, then clear it below.", true)
             : null;
 
-        const btn = (label: string, kind: "cache" | "temp" | "search" | "logs", cls = "btn") => {
+        const btn = (label: string, kind: "cache" | "temp" | "search" | "logs" | "previews", cls = "btn") => {
             const b2 = h("button", {class: cls}, label) as HTMLButtonElement;
             b2.addEventListener("click", () => {
                 if (kind === "search" && !confirm("Clear Proton's local databases (search index and offline data) for mail.proton.me? Your mailbox on Proton's servers is not affected. You may be asked to sign in again.")) return;
@@ -546,6 +565,11 @@ export class SettingsPanel {
                 {class: "card", style: {marginTop: "12px"}},
                 this.row("Browser cache", `Proton's web assets kept to load faster. Capped at ${formatBytes(r.httpCacheBudgetBytes)}.`, btn("Clear cache", "cache")),
                 this.row("Temporary files", "Crash dumps and graphics/code caches (cleared fully on next start).", btn("Clear", "temp")),
+                this.row(
+                    "Attachment previews",
+                    `${r.previews.openViewers === 0 ? "No viewer open" : `${r.previews.openViewers} viewer${r.previews.openViewers === 1 ? "" : "s"} open, ${formatBytes(r.previews.inMemoryBytes)} in memory`}. Temporary copies on disk: ${formatBytes(b.previewTemp)} (only made for "Open in another app"; deleted when the viewer closes, at quit and at the next start).`,
+                    btn("Clear", "previews"),
+                ),
                 this.row("Proton local databases", "Optional search index and offline data stored by Proton in this app.", btn("Clear", "search", "btn danger")),
                 this.row("Logs", "Small local diagnostic log (no message content, no addresses).", btn("Clear", "logs")),
                 this.row("Reset application data", "Sign out, clear everything and restore defaults.", h("button", {class: "btn danger", on: {click: () => void action("reset-app-data")}}, "Reset…")),

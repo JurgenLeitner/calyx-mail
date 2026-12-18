@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Attachment viewer.** Clicking an attachment opens it in its own native window
+  (resizable, minimise/maximise/close, several at once, switch between the e-mail's
+  attachments). PDF (pages, zoom, find, selectable text, password prompt), Word,
+  Excel/ODS (values only), PowerPoint (simplified), images, text, CSV, audio, video,
+  sanitised HTML and archive listings, all rendered locally with bundled libraries.
+  Download button with save dialog; *Open in another app* for other formats, with a
+  caches warning; programs never opened.
+- Previews are held in memory only; private access-restricted temp folder used only
+  for the fallback and for *Open in another app*, deleted on close, at quit and after
+  a crash at the next start. Shown in Settings → Storage.
+- Settings → **Attachments** (was Downloads): viewer on/off, Download buttons open viewer.
+- **Minimise to the tray** option.
+- Tray and About: **Check for updates…** and **Install update from file…** (Windows installed).
+- Settings → Window & startup: add/remove **desktop** and **Start menu / launcher** shortcuts;
+  installer page to choose the desktop shortcut (remembered on update).
+
+### Changed
+- Proton attachment API responses are never stored in the HTTP cache.
+- Unit tests 17, e2e 18 + 25 attachment-viewer checks, packaged smoke covers the viewer.
+
 ## 1.0.1 — 2026-12-18
 
 ### Fixed

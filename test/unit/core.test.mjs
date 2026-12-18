@@ -162,3 +162,38 @@ test("update helpers parse installer names and compare versions", () => {
     assert.equal(isNewerVersion("1.0.1", "1.0.1"), false);
     assert.equal(isNewerVersion("0.9.9", "1.0.0"), false);
 });
+
+test("viewer file rules: kinds, dangerous types and safe names", () => {
+    const v = require(path.join(dist, "shared", "viewer.js"));
+    const k = (n, m = "") => v.describeFile(n, m, 10);
+    assert.equal(k("a.pdf").kind, "pdf");
+    assert.equal(k("a.DOCX").kind, "docx");
+    assert.equal(k("a.xlsm").kind, "sheet");
+    assert.match(k("a.xlsm").typeLabel, /macros never run/);
+    assert.equal(k("a.pptx").kind, "pptx");
+    assert.equal(k("a.csv").kind, "csv");
+    assert.equal(k("photo.jpeg").kind, "image");
+    assert.equal(k("clip.mp4").kind, "video");
+    assert.equal(k("x.zip").kind, "archive");
+    assert.equal(k("noext", "application/pdf").kind, "pdf");
+    assert.equal(k("weird.bin", "application/octet-stream").kind, "unsupported");
+    for (const n of ["setup.exe", "run.bat", "x.ps1", "a.lnk", "m.msi", "s.js", "s.vbs", "x.hta", "app.AppImage", "i.iso"]) assert.equal(k(n).dangerous, true, n);
+    for (const n of ["a.pdf", "b.docx", "c.png", "d.txt"]) assert.equal(k(n).dangerous, false, n);
+    // Scripts are shown as text, never run.
+    assert.equal(k("s.js").kind, "text");
+    assert.equal(k("x.ps1").kind, "text");
+    assert.equal(k("setup.exe").kind, "unsupported");
+    // Names: no paths, no control or bidi characters, no leading dots.
+    assert.equal(v.cleanFileName("..\\..\\evil/../x.pdf"), "x.pdf");
+    assert.equal(v.cleanFileName("in\u202evoice.pdf"), "invoice.pdf");
+    assert.equal(v.cleanFileName(".hidden"), "hidden");
+    assert.equal(v.cleanFileName(""), "attachment");
+    assert.equal(v.cleanFileName('a<b>:"c|?*.txt'), "a_b___c___.txt");
+});
+
+test("preview temp files are classified and the viewer preload allow-list is narrow", () => {
+    assert.equal(storage.classify(["Preview Temp", "abc", "file.pdf"]), "previewTemp");
+    const pre = fs.readFileSync(path.join(dist, "preload", "viewer.js"), "utf8");
+    for (const ch of ["viewer:init", "viewer:file", "viewer:download", "viewer:open-external", "viewer:open-link"]) assert.ok(pre.includes(`"${ch}"`), ch);
+    assert.ok(!/prefs:|app:action|storage:/.test(pre), "viewer preload must not expose shell channels");
+});

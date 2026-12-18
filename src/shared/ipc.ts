@@ -48,7 +48,7 @@ export const APP_ACTIONS = [
 ] as const;
 export type AppAction = (typeof APP_ACTIONS)[number];
 
-export const STORAGE_CLEAR_KINDS = ["cache", "temp", "search", "logs"] as const;
+export const STORAGE_CLEAR_KINDS = ["cache", "temp", "search", "logs", "previews"] as const;
 export type StorageClearKind = (typeof STORAGE_CLEAR_KINDS)[number];
 
 export type ProtonStatus = "loading" | "ready" | "offline" | "crashed" | "error";
@@ -94,6 +94,8 @@ export interface StorageBreakdown {
     siteDataCookies: number;
     serviceWorker: number;
     temp: number;
+    /** Temporary attachment-preview files (normally zero; see STORAGE.md). */
+    previewTemp: number;
     logs: number;
     crashReports: number;
     preferences: number;
@@ -113,6 +115,8 @@ export interface StorageReport {
     installSize: number;
     installDir: string;
     overAllowance: boolean;
+    /** Attachment viewer windows open now and the attachment bytes they hold in memory. */
+    previews: {openViewers: number; inMemoryBytes: number};
 }
 
 export interface AppInfo {
