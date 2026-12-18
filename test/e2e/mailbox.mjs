@@ -145,6 +145,8 @@ const main = async () => {
     await check("Proton's settings gear is hidden (all platforms)", async () => {
         assert.equal(await display("#t-gear"), "none");
         assert.notEqual(await display("#t-user"), "none");
+        const pad = await proton.evaluate(() => getComputedStyle(document.querySelector("#t-gear").parentElement).paddingRight);
+        assert.equal(pad, "16px", "top bar keeps right-hand spacing without the gear");
     });
 
     if (mac) {

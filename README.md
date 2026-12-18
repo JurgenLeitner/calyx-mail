@@ -12,10 +12,14 @@ desktop integration and tight control over local storage.
 - **Direct Proton access** — no Proton Bridge, no IMAP/SMTP, no backend, no cloud.
 - **No mailbox archive** — messages and attachments are fetched from Proton on demand.
 - **Proton's own security** — Proton's login, 2FA, end-to-end encryption and
-  HTML sanitisation run unchanged. Calyx only adds CSS.
+  HTML sanitisation run unchanged. Calyx adds CSS and a few small helpers that
+  run apart from Proton's code (see [SECURITY.md](SECURITY.md)).
 - **Six designed themes** (Linen, Porcelain, Sage, Dusk, Graphite, Evergreen),
   accent colours, density, list highlighting styles, interface scale,
   automatic light/dark switching.
+- **Mailbox extras** (Windows and Linux, each optional) — actual dates instead of
+  "Yesterday", Labels before Folders, a wider-ranging column separator,
+  double-click to open a message in its own window, no upgrade offers.
 - **Storage control** — managed allowance (100 MB / 250 MB / 500 MB / 1 GB / custom),
   live breakdown, one-click cleanup.
 - **No AI, no telemetry, no analytics.** Proton's own diagnostics endpoints and AI assistant are blocked by default.

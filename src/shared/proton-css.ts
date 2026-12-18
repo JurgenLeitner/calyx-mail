@@ -286,6 +286,9 @@ export const buildBaseCss = (prefs: Prefs): string => {
         // Proton's settings gear in the top bar opens a web-settings drawer that is easily
         // mistaken for Calyx's own settings; Calyx Settings links to Proton's settings in the browser.
         '.topnav-listItem:has([data-testid="settings-drawer-app-button:settings-icon"]) { display: none !important; }',
+        // The gear was the last item and carried the right-hand spacing; without it the
+        // account button sits against the window edge, so give the bar that spacing back.
+        'ul:has(> .topnav-listItem [data-testid="settings-drawer-app-button:settings-icon"]) { padding-inline-end: 1rem !important; }',
         ".sign-layout-bg, .sign-layout-container { background-image: none !important; background-color: var(--calyx-chrome) !important; }",
         ".sign-layout { background-color: var(--optional-background-elevated, var(--background-norm)) !important; }",
     ];
