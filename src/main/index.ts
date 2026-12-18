@@ -14,6 +14,7 @@ import {AttachmentService} from "./attachments.js";
 import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, handleClassicDownload, resolveDownloadFolder, revealFile, saveBytes, TrayController} from "./desktop.js";
 import {canInstallUpdateFromFile, checkForUpdates, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
 import {createLogger, initLogger} from "./logger.js";
+import {installMacMenu} from "./macos.js";
 import {installNetworkPolicy, lockDownShellSession, networkDiagnostics, purifyUserAgent} from "./network.js";
 import {PrefsStore} from "./prefs-store.js";
 import {Presentation} from "./presentation.js";
@@ -80,7 +81,8 @@ if (process.platform === "linux") {
 app.enableSandbox();
 registerPrivilegedSchemes();
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
-Menu.setApplicationMenu(null);
+// Windows/Linux: no menu bar. macOS gets its standard application menu in bootstrap().
+if (process.platform !== "darwin") Menu.setApplicationMenu(null);
 
 if (!app.requestSingleInstanceLock()) {
     app.quit();
@@ -207,6 +209,17 @@ async function bootstrap(): Promise<void> {
     });
     tray.sync(prefsStore.get().tray.enabled);
 
+    if (process.platform === "darwin") {
+        app.setAboutPanelOptions({applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: "GPL-3.0-or-later. Not affiliated with Proton AG."});
+        installMacMenu({
+            about: () => app.showAboutPanel(),
+            settings: () => void handleAction("open-settings"),
+            checkUpdates: () => void handleAction("check-updates"),
+            reload: () => void handleAction("reload"),
+            show: () => mainWindow?.show(),
+        });
+    }
+
     attachments = new AttachmentService({
         dataDir,
         prefs: () => prefsStore.get(),
@@ -305,6 +318,8 @@ function createMainWindow(): void {
 }
 
 app.on("second-instance", () => mainWindow?.show());
+// macOS: clicking the Dock icon brings the (hidden) window back.
+app.on("activate", () => mainWindow?.show());
 
 app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();

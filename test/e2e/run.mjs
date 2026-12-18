@@ -164,6 +164,14 @@ try {
     });
 
     await check("desktop and launcher shortcuts can be added and removed", async () => {
+        if (process.platform === "darwin") {
+            // macOS has no shortcut files to manage: the app must refuse politely.
+            const st = await shell.evaluate(() => window.calyx.invoke("shortcuts:status"));
+            assert.equal(st.canManage, false);
+            const r = await shell.evaluate(() => window.calyx.invoke("shortcuts:set", "desktop", true).then(() => "accepted", () => "rejected"));
+            assert.equal(r, "rejected");
+            return;
+        }
         const before = await shell.evaluate(() => window.calyx.invoke("shortcuts:status"));
         assert.equal(before.desktop, false);
         const added = await shell.evaluate(() => window.calyx.invoke("shortcuts:set", "desktop", true));

@@ -1,6 +1,7 @@
 /** Shell entry: title bar, status screens, toasts, unread badge. */
 
 import type {ShellState, ShellTheme, ShellToast} from "../shared/ipc.js";
+import {localiseTitles, platformKeys} from "../shared/keys.js";
 import {action, bridge, h, invoke} from "./dom.js";
 import {setIcon} from "./icons.js";
 import {SettingsPanel} from "./settings.js";
@@ -45,7 +46,7 @@ const applyTheme = (t: ShellTheme): void => {
     root.dataset["mode"] = t.mode;
     root.dataset["reduceMotion"] = String(t.reduceMotion);
     setIcon($("btn-theme"), t.mode === "dark" ? "sun" : "moon");
-    $("btn-theme").title = t.mode === "dark" ? "Switch to light theme (Ctrl+Shift+L)" : "Switch to dark theme (Ctrl+Shift+L)";
+    $("btn-theme").title = platformKeys(t.mode === "dark" ? "Switch to light theme (Ctrl+Shift+L)" : "Switch to dark theme (Ctrl+Shift+L)", state?.platform ?? "");
     lastBadge = -1;
     if (state) renderBadge(state.unread);
 };
@@ -63,6 +64,10 @@ const applyState = (s: ShellState): void => {
     state = s;
     root.dataset["loading"] = String(s.status === "loading" && !s.settingsOpen);
     root.dataset["integrated"] = String(s.integratedTitleBar);
+    if (root.dataset["platform"] !== s.platform) {
+        root.dataset["platform"] = s.platform;
+        localiseTitles(document, s.platform);
+    }
 
     $("tb-view-label").textContent = s.settingsOpen ? "Settings" : s.view || (s.status === "loading" ? "Loading…" : "Proton Mail");
     const count = $("tb-count");

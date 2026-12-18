@@ -11,6 +11,7 @@ import type {Prefs} from "../shared/prefs.js";
 import {cleanFileName} from "../shared/viewer.js";
 import {APP_NAME} from "./constants.js";
 import {createLogger} from "./logger.js";
+import {macTrayImage} from "./macos.js";
 
 const log = createLogger("desktop");
 
@@ -46,7 +47,7 @@ export class TrayController {
 
     private create(): void {
         try {
-            const image = nativeImage.createFromPath(this.iconPath).resize({width: process.platform === "win32" ? 16 : 22});
+            const image = process.platform === "darwin" ? macTrayImage() : nativeImage.createFromPath(this.iconPath).resize({width: process.platform === "win32" ? 16 : 22});
             this.tray = new Tray(image);
             this.tray.on("click", () => this.handlers.show());
             this.refresh();
