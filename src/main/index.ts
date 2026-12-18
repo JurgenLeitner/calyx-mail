@@ -4,12 +4,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import {app, dialog, ipcMain, Menu, nativeTheme, session, shell, type IpcMainInvokeEvent, type Session} from "electron";
+import {app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell, type IpcMainInvokeEvent, type Session} from "electron";
 
 import {APP_ACTIONS, STORAGE_CLEAR_KINDS, type AppAction, type AppInfo, type ShellTheme, type StorageClearKind} from "../shared/ipc.js";
 import {httpCacheBudgetMB, type Prefs} from "../shared/prefs.js";
 import {resolveActiveTheme, shellVariables} from "../shared/proton-css.js";
-import {APP_ID, APP_NAME, PROTON_PARTITION, RESOURCES_ROOT, UI_ORIGIN} from "./constants.js";
+import {APP_ID, APP_NAME, PROTON_PARTITION, PROTON_SETTINGS_URL, RESOURCES_ROOT, UI_ORIGIN} from "./constants.js";
 import {AttachmentService} from "./attachments.js";
 import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, handleClassicDownload, resolveDownloadFolder, revealFile, saveBytes, TrayController} from "./desktop.js";
 import {canInstallUpdateFromFile, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
@@ -18,6 +18,7 @@ import {createLogger, initLogger} from "./logger.js";
 import {installMacMenu} from "./macos.js";
 import {installNetworkPolicy, lockDownShellSession, networkDiagnostics, purifyUserAgent} from "./network.js";
 import {PrefsStore} from "./prefs-store.js";
+import {MailboxHelper} from "./mailbox.js";
 import {Presentation} from "./presentation.js";
 import {
     applyProtonPermissions,
@@ -103,6 +104,7 @@ let presentation: Presentation;
 let storage: StorageManager;
 let tray: TrayController;
 let attachments: AttachmentService;
+let mailbox: MailboxHelper;
 let lastDownload: string | null = null;
 let quitting = false;
 
@@ -131,6 +133,10 @@ const applyAppearance = async (): Promise<void> => {
     if (!mainWindow) return;
     mainWindow.pushTheme(shellTheme());
     await presentation.apply(mainWindow.proton.webContents);
+    for (const w of BrowserWindow.getAllWindows()) {
+        if (w !== mainWindow.win && !w.isDestroyed() && w.webContents.session === protonSession) void presentation.apply(w.webContents);
+    }
+    mailbox?.refresh();
     mainWindow.setState({safeMode, refinementsDegraded: presentation.isDegraded});
 };
 
@@ -153,7 +159,7 @@ async function bootstrap(): Promise<void> {
     applyProtonPermissions(protonSession, () => prefsStore.get().notifications.enabled);
     protonSession.setSpellCheckerEnabled(prefsStore.get().privacy.spellcheck);
 
-    installWebContentsGuards(() => ({
+    const protonWindowOptions = (): Electron.BrowserWindowConstructorOptions => ({
         width: 1000,
         height: 760,
         autoHideMenuBar: true,
@@ -169,7 +175,8 @@ async function bootstrap(): Promise<void> {
             navigateOnDragDrop: false,
             safeDialogs: true,
         },
-    }));
+    });
+    installWebContentsGuards(protonWindowOptions);
 
     syncNativeTheme(prefsStore.get());
 
@@ -264,6 +271,21 @@ async function bootstrap(): Promise<void> {
     });
     attachments.install(protonSession);
 
+    mailbox = new MailboxHelper({
+        prefs: () => prefsStore.get(),
+        setListRatio: (ratio) => prefsStore.update({layout: {listRatio: ratio}}),
+        safeMode: () => safeMode,
+        createReaderWindow: () => {
+            const win = new BrowserWindow({...protonWindowOptions(), width: 900, height: 860, title: `${APP_NAME} — Message`});
+            win.setMenuBarVisibility(false);
+            // Proton's page title contains the subject and address; keep them out of the window list.
+            win.on("page-title-updated", (e) => e.preventDefault());
+            presentation.attach(win.webContents);
+            attachments.attachToProton(win.webContents);
+            return win;
+        },
+    });
+
     registerIpc();
     createMainWindow();
 
@@ -272,9 +294,11 @@ async function bootstrap(): Promise<void> {
     });
 
     prefsStore.on("change", (next: Prefs, prev: Prefs) => {
+        // The list width alone (dragged in the page) needs no restyling.
+        const layoutKey = (p: Prefs) => JSON.stringify({...p.layout, listRatio: null});
         if (
             JSON.stringify(next.appearance) !== JSON.stringify(prev.appearance) ||
-            JSON.stringify(next.layout) !== JSON.stringify(prev.layout) ||
+            layoutKey(next) !== layoutKey(prev) ||
             next.privacy.hideProtonAi !== prev.privacy.hideProtonAi
         ) {
             if (next.appearance.refinements && !prev.appearance.refinements) presentation.resetDegraded();
@@ -318,11 +342,13 @@ function createMainWindow(): void {
     });
     presentation.attach(mainWindow.proton.webContents);
     attachments.attachToProton(mainWindow.proton.webContents);
+    mailbox.attach(mainWindow.proton.webContents);
     mainWindow.proton.webContents.on("did-create-window", (child) => presentation.attach(child.webContents));
     mainWindow.win.on("closed", () => {
         mainWindow = null;
-        // Viewers belong to the mailbox window; closing it (quit) closes them too.
+        // Viewers and message windows belong to the mailbox window; closing it (quit) closes them too.
         attachments?.closeAll();
+        mailbox?.closeAll();
     });
 }
 
@@ -440,6 +466,10 @@ async function handleAction(action: AppAction): Promise<void> {
             app.exit(0);
             break;
         }
+        case "open-proton-settings":
+            // Proton's own settings, in the user's browser (not inside Calyx).
+            openExternalSafely(PROTON_SETTINGS_URL);
+            break;
         case "check-updates":
             await checkForUpdates({parent: () => mainWindow?.win ?? null, toast: (t) => mainWindow?.toast(t)});
             break;

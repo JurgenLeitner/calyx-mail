@@ -13,6 +13,7 @@
  * inside sandboxed iframes which this CSS never targets.
  */
 
+import {mailboxExtras} from "./prefs.js";
 import type {Prefs} from "./prefs.js";
 import {resolveTokens, THEMES, type ThemeId, type ThemeMode} from "./themes.js";
 
@@ -282,6 +283,9 @@ export const buildTokenCss = (prefs: Prefs, theme: ResolvedTheme): string => {
 export const buildBaseCss = (prefs: Prefs): string => {
     const parts: string[] = [
         "/* Calyx presentation layer — base (generated). */",
+        // Proton's settings gear in the top bar opens a web-settings drawer that is easily
+        // mistaken for Calyx's own settings; Calyx Settings links to Proton's settings in the browser.
+        '.topnav-listItem:has([data-testid="settings-drawer-app-button:settings-icon"]) { display: none !important; }',
         ".sign-layout-bg, .sign-layout-container { background-image: none !important; background-color: var(--calyx-chrome) !important; }",
         ".sign-layout { background-color: var(--optional-background-elevated, var(--background-norm)) !important; }",
     ];
@@ -301,9 +305,53 @@ export const buildBaseCss = (prefs: Prefs): string => {
     return parts.join("\n");
 };
 
-/** Layout module: collapsed sidebar (uses Proton's own collapsed-sidebar styles where present). */
-export const buildLayoutCss = (prefs: Prefs): string => {
+/** The folder list in Proton's sidebar (the one holding the Folders / Labels headers). */
+const NAV_LIST = 'aside.sidebar ul:has(> li [data-shortcut-target="toggle-folders"])';
+
+/**
+ * Layout module: collapsed sidebar (uses Proton's own collapsed-sidebar styles where
+ * present) and the Windows/Linux mailbox additions (see mailboxExtras).
+ */
+export const buildLayoutCss = (prefs: Prefs, platform = ""): string => {
     const parts: string[] = ["/* Calyx presentation layer — layout (generated). */"];
+    const x = mailboxExtras(prefs, platform);
+    if (x.hideUpsell) {
+        parts.push('.topnav-listItem:has([data-testid^="cta:"]), .topnav-listItem:has(.button-promotion) { display: none !important; }');
+    }
+    if (x.labelsFirst) {
+        // Visual order only (CSS flex order): system folders up to Starred, then Labels,
+        // then Folders, then the remaining system folders. Proton's own order is untouched.
+        parts.push(
+            [
+                `${NAV_LIST} { display: flex !important; flex-direction: column !important; }`,
+                `${NAV_LIST} > * { order: 0; }`,
+                `${NAV_LIST} > :has([data-testid="navigation-link:starred"]) ~ * { order: 3; }`,
+                `${NAV_LIST} > :has([data-shortcut-target="toggle-folders"]), ${NAV_LIST} > :has([data-shortcut-target="toggle-folders"]) ~ * { order: 2; }`,
+                `${NAV_LIST} > :has([data-shortcut-target="toggle-labels"]), ${NAV_LIST} > :has([data-shortcut-target="toggle-labels"]) ~ * { order: 1; }`,
+            ].join("\n"),
+        );
+    }
+    if (x.listDates) {
+        // The date text itself stays Proton's (hidden); Calyx shows its own label from
+        // data-calyx-date, which the mailbox helper derives from Proton's full date.
+        parts.push(
+            [
+                "time[data-calyx-date] { visibility: hidden !important; position: relative !important; white-space: nowrap !important; }",
+                "time[data-calyx-date]::after { content: attr(data-calyx-date); visibility: visible; position: absolute; inset-inline-end: 0; inset-block-start: 0; white-space: nowrap; }",
+            ].join("\n"),
+        );
+    }
+    if (x.wideResize) {
+        // Width chosen with Calyx's separator (set by the mailbox helper as a CSS variable).
+        parts.push(
+            '[data-testid="resizable-wrapper"][data-calyx-width] { width: var(--calyx-list-width) !important; min-width: 0 !important; max-width: none !important; }',
+            // Let the list toolbar fit narrower lists instead of overflowing.
+            '[data-testid="resizable-wrapper"][data-calyx-width] .enhanced-list-container > .sticky { overflow-x: auto; scrollbar-width: none; }',
+            // While dragging: no text selection, and the message frame must not swallow the mouse.
+            "body[data-calyx-resizing], body[data-calyx-resizing] * { user-select: none !important; cursor: col-resize !important; }",
+            "body[data-calyx-resizing] iframe { pointer-events: none !important; }",
+        );
+    }
     if (prefs.layout.sidebarCollapsed) {
         // Hide the navigation column on desktop widths only; below Proton's "small"
         // breakpoint the sidebar is an off-canvas drawer opened by the hamburger

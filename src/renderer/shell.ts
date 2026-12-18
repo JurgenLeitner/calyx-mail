@@ -100,7 +100,7 @@ const applyState = (s: ShellState): void => {
     const panel = $("settings");
     if (s.settingsOpen && !prev?.settingsOpen) {
         panel.hidden = false;
-        void settings.open(s.settingsSection ?? undefined);
+        void settings.open(s.settingsSection ?? "appearance");
     } else if (s.settingsOpen && s.settingsSection && s.settingsSection !== prev?.settingsSection) {
         settings.showSection(s.settingsSection);
     } else if (s.settingsOpen && prev && prev.safeMode !== s.safeMode) {

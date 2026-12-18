@@ -38,6 +38,19 @@ export interface Prefs {
     layout: {
         sidebarCollapsed: boolean;
         readingWidth: ReadingWidth;
+        // The following apply on Windows and Linux only (see mailboxExtras).
+        /** "actual": show real dates in the message list instead of "Yesterday" / weekday names. */
+        listDates: "actual" | "proton";
+        /** Folder sidebar: Labels, then Folders, right below Starred. */
+        labelsFirst: boolean;
+        /** Hide Proton's upgrade / offer button in the top bar. */
+        hideUpsell: boolean;
+        /** Double-clicking a message in the list opens it in a window of its own. */
+        doubleClickWindow: boolean;
+        /** Calyx handles the list / reading-pane separator with a wider range than Proton's. */
+        wideResize: boolean;
+        /** Message-list width as a share of the mailbox area when the wider separator is used; null = Proton's width. */
+        listRatio: number | null;
     };
     notifications: {
         /** Allow Proton's own desktop notifications (Notification API). */
@@ -113,6 +126,12 @@ export const defaultPrefs = (): Prefs => ({
     layout: {
         sidebarCollapsed: false,
         readingWidth: "comfortable",
+        listDates: "actual",
+        labelsFirst: true,
+        hideUpsell: true,
+        doubleClickWindow: true,
+        wideResize: true,
+        listRatio: null,
     },
     notifications: {
         enabled: true,
@@ -221,6 +240,12 @@ export const sanitizePrefs = (input: unknown): Prefs => {
         layout: {
             sidebarCollapsed: bool(l["sidebarCollapsed"], d.layout.sidebarCollapsed),
             readingWidth: oneOf(l["readingWidth"], ["full", "comfortable", "narrow"] as const, d.layout.readingWidth),
+            listDates: oneOf(l["listDates"], ["actual", "proton"] as const, d.layout.listDates),
+            labelsFirst: bool(l["labelsFirst"], d.layout.labelsFirst),
+            hideUpsell: bool(l["hideUpsell"], d.layout.hideUpsell),
+            doubleClickWindow: bool(l["doubleClickWindow"], d.layout.doubleClickWindow),
+            wideResize: bool(l["wideResize"], d.layout.wideResize),
+            listRatio: typeof l["listRatio"] === "number" && Number.isFinite(l["listRatio"]) ? Math.round(num(l["listRatio"], 0.4, 0.1, 0.9) * 1000) / 1000 : null,
         },
         notifications: {
             enabled: bool(n["enabled"], d.notifications.enabled),
@@ -280,3 +305,28 @@ export const mergePrefs = (current: Prefs, patch: unknown): Prefs => {
 /** HTTP cache budget derived from the allowance (MB). Kept well under the allowance. */
 export const httpCacheBudgetMB = (allowanceMB: number): number =>
     Math.round(Math.min(256, Math.max(16, allowanceMB * 0.35)));
+
+export interface MailboxExtras {
+    listDates: boolean;
+    labelsFirst: boolean;
+    hideUpsell: boolean;
+    doubleClickWindow: boolean;
+    wideResize: boolean;
+}
+
+/**
+ * Mailbox additions that are active on this platform. On macOS only Proton's
+ * settings gear is removed (always, see buildBaseCss); everything else keeps
+ * Proton's own behaviour there.
+ */
+export const mailboxExtras = (prefs: Prefs, platform: string): MailboxExtras => {
+    const on = platform !== "darwin";
+    const l = prefs.layout;
+    return {
+        listDates: on && l.listDates === "actual",
+        labelsFirst: on && l.labelsFirst,
+        hideUpsell: on && l.hideUpsell,
+        doubleClickWindow: on && l.doubleClickWindow,
+        wideResize: on && l.wideResize,
+    };
+};

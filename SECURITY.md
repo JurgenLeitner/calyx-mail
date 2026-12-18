@@ -51,6 +51,21 @@ security-sensitive work, unchanged; Calyx adds presentation only.**
 * No `executeJavaScript` in the Proton main world. Two read-only probes run in
   isolated worlds: one checks for the presence of layout class names, one counts
   IndexedDB databases named `ES:*:DB` (Proton search index). Neither reads content.
+* **Mailbox helper (Windows and Linux, isolated world 1004).** Proton's own scripts
+  can neither see nor call it. It reads only the full date Proton already puts on
+  each list date (`<time datetime>`) and writes a short label into a data attribute
+  that Calyx's CSS displays, the message ID of a double-clicked list row, and the
+  list width while the separator is dragged. It reads no subjects, senders or
+  message text, stores nothing in the page and sends nothing over the network; it
+  reports to Calyx through console messages carrying a random per-run prefix, which
+  the main process validates. A double-click opens a normal hardened Proton window
+  (same `persist:proton` session, same navigation guards, sandbox and CSS) whose
+  URL is built only from a validated label and message ID; its window title is fixed
+  so the subject and address stay out of the window list.
+* Proton's settings gear and (Windows/Linux, optional) its upgrade button are only
+  hidden with CSS. *Settings → Mailbox layout → Proton Mail settings* opens
+  `https://account.proton.me/mail` in your default browser, which has its own
+  sign-in; Calyx passes no session to it.
 
 ## Session data protection
 

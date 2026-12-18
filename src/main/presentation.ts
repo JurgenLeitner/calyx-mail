@@ -92,7 +92,7 @@ export class Presentation {
         if (this.isSafeMode()) return;
         const prefs = this.getPrefs();
         const theme = this.getTheme();
-        const sheets = [buildTokenCss(prefs, theme), buildBaseCss(prefs), buildLayoutCss(prefs)];
+        const sheets = [buildTokenCss(prefs, theme), buildBaseCss(prefs), buildLayoutCss(prefs, process.platform)];
         if (prefs.appearance.refinements && !this.degraded) sheets.push(loadRefinements());
         const keys: string[] = [];
         for (const css of sheets) {
