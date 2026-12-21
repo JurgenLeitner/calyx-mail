@@ -284,7 +284,8 @@ try {
 
     await check("right-click on a link offers open in browser and copy; Copy link works", async () => {
         const m = await rightClick("#out");
-        assert.deepEqual(m.map((i) => i.label), ["Open link in browser", "Copy link"]);
+        // macOS also selects the word under the pointer, which adds a Copy group after these.
+        assert.deepEqual(m.map((i) => i.label).slice(0, 2), ["Open link in browser", "Copy link"], `menu: ${m.map((i) => i.label)}`);
         const copied = await app.evaluate(({clipboard}) => {
             clipboard.writeText("");
             globalThis.__calyxMenus.at(-1).find((i) => i.label === "Copy link").click();
@@ -292,7 +293,8 @@ try {
         });
         assert.equal(copied, "https://example.com/some/path?x=1");
         const inApp = await rightClick("#inapp");
-        assert.deepEqual(inApp.map((i) => i.label), ["Copy link"], "Proton's own links are not sent to the browser");
+        assert.equal(inApp[0]?.label, "Copy link", `menu: ${inApp.map((i) => i.label)}`);
+        assert.ok(!inApp.some((i) => i.label === "Open link in browser"), "Proton's own links are not sent to the browser");
     });
 
     await check("right-click in a text field: edit commands, spelling suggestions and languages", async () => {
