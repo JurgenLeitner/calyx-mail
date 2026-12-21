@@ -45,6 +45,7 @@ Tick what works, describe what doesn't.
 - [ ] The Dock icon shows a red badge with the unread count.
 - [ ] Launch at login (Settings → Window & startup) starts Calyx after logging in again.
 - [ ] Right-click in a message you are writing: Cut, Copy, Paste, Paste without formatting, Select all and Spelling; a misspelled word offers suggestions.
+- [ ] Copy formatted text (e.g. from Pages or a web page) and paste it into a new message: it appears in Helvetica 14 px with bold and lists kept.
 - [ ] Right-click a link in an e-mail: Open link in browser and Copy link work. Hovering it shows its address in the lower left corner.
 
 **Overall**

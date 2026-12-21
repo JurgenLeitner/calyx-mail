@@ -216,6 +216,8 @@ svg { display: block; }
     transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 .segmented button:hover { color: var(--c-text); }
+.select { min-width: 160px; padding: 6px 30px 6px 10px; border-radius: var(--r-md, 8px); border: 1px solid var(--c-border, rgba(0,0,0,.15)); background: var(--c-elevated) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 12px; appearance: none; cursor: pointer; }
+.select:disabled { opacity: .5; cursor: default; }
 .segmented button[aria-checked="true"] { background: var(--c-elevated); color: var(--c-text); box-shadow: var(--shadow-1); font-weight: 600; }
 
 .switch { position: relative; width: 36px; height: 20px; flex: 0 0 auto; }

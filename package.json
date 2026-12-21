@@ -1,7 +1,7 @@
 {
   "name": "calyx-mail",
   "productName": "Calyx",
-  "version": "1.5.0",
+  "version": "1.5.1-beta.1",
   "description": "Calyx — a lightweight, privacy-first desktop interface for Proton Mail",
   "private": true,
   "license": "GPL-3.0-or-later",
@@ -30,6 +30,7 @@
     "fflate": "0.8.4",
     "pdfjs-dist": "6.5.438",
     "playwright-core": "1.66.0",
+    "roosterjs": "^9.63.0",
     "typescript": "7.0.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }

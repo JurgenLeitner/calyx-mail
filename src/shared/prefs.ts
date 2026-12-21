@@ -70,6 +70,14 @@ export interface Prefs {
     startup: {
         launchAtLogin: boolean;
     };
+    composer: {
+        /** Text pasted into an e-mail: "font" keeps bold, lists and links but uses the font and size below; "plain" drops all formatting; "original" leaves it as copied. */
+        paste: "font" | "plain" | "original";
+        /** Id from PASTE_FONTS. */
+        pasteFont: string;
+        /** Pixels, from PASTE_SIZES. */
+        pasteSize: number;
+    };
     attachments: {
         /** Clicking an attachment in an open e-mail opens it in the Calyx viewer. */
         openOnClick: boolean;
@@ -116,6 +124,21 @@ export interface Prefs {
 export const STORAGE_ALLOWANCE_PRESETS_MB = [100, 250, 500, 1024] as const;
 export const MIN_ALLOWANCE_MB = 50;
 export const MAX_ALLOWANCE_MB = 20480;
+
+/** Fonts for pasted text: the same choices as Proton's composer, with its CSS values. */
+export const PASTE_FONTS = [
+    {id: "helvetica", label: "Helvetica", css: "Helvetica, Arial, sans-serif"},
+    {id: "arial", label: "Arial", css: "Arial, sans-serif"},
+    {id: "verdana", label: "Verdana", css: "Verdana, sans-serif"},
+    {id: "tahoma", label: "Tahoma", css: "Tahoma, sans-serif"},
+    {id: "trebuchet", label: "Trebuchet MS", css: "Trebuchet MS, sans-serif"},
+    {id: "georgia", label: "Georgia", css: "Georgia, serif"},
+    {id: "times", label: "Times New Roman", css: "Times New Roman, serif"},
+    {id: "monospace", label: "Monospace", css: "Menlo, Consolas, Courier New, monospace"},
+    {id: "sans-serif", label: "Sans Serif", css: "sans-serif"},
+    {id: "serif", label: "Serif", css: "serif"},
+] as const;
+export const PASTE_SIZES = [10, 12, 14, 16, 18, 20, 22, 24] as const;
 
 /** Spell checker languages and the engine's codes for them. */
 export const SPELL_LANGUAGES = [
@@ -164,6 +187,11 @@ export const defaultPrefs = (): Prefs => ({
     },
     startup: {
         launchAtLogin: false,
+    },
+    composer: {
+        paste: "font",
+        pasteFont: "helvetica",
+        pasteSize: 14,
     },
     attachments: {
         openOnClick: true,
@@ -234,6 +262,7 @@ export const sanitizePrefs = (input: unknown): Prefs => {
     const l = section(root["layout"]);
     const n = section(root["notifications"]);
     const t = section(root["tray"]);
+    const cm = section(root["composer"]);
     const s = section(root["startup"]);
     const dl = section(root["downloads"]);
     const at = section(root["attachments"]);
@@ -282,6 +311,11 @@ export const sanitizePrefs = (input: unknown): Prefs => {
         },
         startup: {
             launchAtLogin: bool(s["launchAtLogin"], d.startup.launchAtLogin),
+        },
+        composer: {
+            paste: oneOf(cm["paste"], ["font", "plain", "original"] as const, d.composer.paste),
+            pasteFont: PASTE_FONTS.some((f) => f.id === cm["pasteFont"]) ? (cm["pasteFont"] as string) : d.composer.pasteFont,
+            pasteSize: (PASTE_SIZES as readonly number[]).includes(cm["pasteSize"] as number) ? (cm["pasteSize"] as number) : d.composer.pasteSize,
         },
         attachments: {
             openOnClick: bool(at["openOnClick"], d.attachments.openOnClick),

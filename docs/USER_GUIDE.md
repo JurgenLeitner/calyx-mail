@@ -109,6 +109,13 @@ make Proton's Download buttons open the viewer too, choose whether attachments i
 a message window (opened by double-click) open the viewer or are saved, and choose
 whether to be asked where to save or use a fixed folder.
 
+## Writing: pasted text
+Text you paste into an e-mail takes **your font and size**, so pasted passages match
+instead of bringing other fonts along. Bold, lists, links and colours stay. Choose the font
+and size in *Settings → Mailbox layout → Writing*, or pick *Plain text* (no formatting) or
+*As copied* (Proton's normal behaviour). Pictures paste as usual. The font you *type* in
+is Proton's setting: *Proton Mail settings → Messages and composing*.
+
 ## Right-click, spelling and links
 **Right-click** in a text field for cut, copy, paste, *paste without formatting* and
 select all; on selected text to copy it; on a link to open it in your browser or copy

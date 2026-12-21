@@ -308,3 +308,14 @@ test("link hints: outside web links only, shown as the browser would open them",
     assert.ok(menu.linkHintText(`https://example.com/${"x".repeat(500)}`, inApp).length < 360);
     assert.equal(menu.mailAddress("mailto:a%40b@example.invalid?subject=x"), "a@b@example.invalid");
 });
+
+test("prefs: pasted-text font and size come from the fixed lists", () => {
+    const d = prefs.defaultPrefs();
+    assert.deepEqual(d.composer, {paste: "font", pasteFont: "helvetica", pasteSize: 14});
+    const s = prefs.sanitizePrefs({composer: {paste: "bogus", pasteFont: "Comic Sans; } body { display:none", pasteSize: 99}});
+    assert.deepEqual(s.composer, d.composer);
+    const ok = prefs.sanitizePrefs({composer: {paste: "plain", pasteFont: "georgia", pasteSize: 18}});
+    assert.deepEqual(ok.composer, {paste: "plain", pasteFont: "georgia", pasteSize: 18});
+    const composer = require(path.join(dist, "main", "composer.js"));
+    assert.deepEqual(composer.pasteStyle(ok.composer), {mode: "plain", font: "Georgia, serif", size: 18});
+});

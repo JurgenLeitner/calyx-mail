@@ -1,7 +1,7 @@
 /** Settings panel (rendered inside the shell; the Proton view is hidden meanwhile). */
 
 import type {AppInfo, NetworkDiagnostics, ShortcutKind, ShortcutStatus, StorageReport} from "../shared/ipc.js";
-import {SPELL_LANGUAGES, STORAGE_ALLOWANCE_PRESETS_MB, type Prefs} from "../shared/prefs.js";
+import {PASTE_FONTS, PASTE_SIZES, SPELL_LANGUAGES, STORAGE_ALLOWANCE_PRESETS_MB, type Prefs} from "../shared/prefs.js";
 import {ACCENT_PRESETS, THEMES, THEME_IDS, type ThemeId} from "../shared/themes.js";
 import {platformKeys} from "../shared/keys.js";
 import {action, formatBytes, h, invoke} from "./dom.js";
@@ -163,6 +163,14 @@ export class SettingsPanel {
                     label,
                 ),
             ),
+        );
+    }
+
+    private select(key: string, options: Array<[string, string]>, current: string, onChange: (v: string) => void, disabled = false): HTMLElement {
+        return h(
+            "select",
+            {class: "select", "data-key": key, disabled, on: {change: (e: Event) => onChange((e.target as HTMLSelectElement).value)}},
+            ...options.map(([value, label]) => h("option", {value, selected: value === current}, label)),
         );
     }
 
@@ -329,6 +337,24 @@ export class SettingsPanel {
                           ),
                           this.row("Hide upgrade offers", "Hide Proton's upgrade and offer button in the top bar.", this.toggle("hide-upsell", l.hideUpsell, (v) => void this.set({layout: {hideUpsell: v}}))),
                       ]),
+            ),
+            this.group(
+                "Writing",
+                this.row(
+                    "Pasted text",
+                    "Text you paste into an e-mail: in your font and size (keeping bold, lists and links), as plain text in your font and size, or exactly as copied. Pictures are pasted as usual.",
+                    this.segmented("paste", [["font", "My font"], ["plain", "Plain text"], ["original", "As copied"]], this.prefs.composer.paste, (v) => void this.set({composer: {paste: v}})),
+                ),
+                this.row(
+                    "Font",
+                    "For pasted text. The font you type in is set in Proton's Settings → Messages and composing.",
+                    this.select("paste-font", PASTE_FONTS.map((f) => [f.id, f.label]), this.prefs.composer.pasteFont, (v) => void this.set({composer: {pasteFont: v}}), this.prefs.composer.paste === "original"),
+                ),
+                this.row(
+                    "Size",
+                    null,
+                    this.select("paste-size", PASTE_SIZES.map((n) => [String(n), `${n} px`]), String(this.prefs.composer.pasteSize), (v) => void this.set({composer: {pasteSize: Number(v)}}), this.prefs.composer.paste === "original"),
+                ),
             ),
             this.group(
                 "Proton settings",
