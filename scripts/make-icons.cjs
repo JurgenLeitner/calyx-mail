@@ -10,9 +10,10 @@ const svg = fs.readFileSync(path.join(root, "assets", "icon.svg"), "utf8");
 const outputs = [
     {file: path.join(root, "build", "icon.png"), size: 1024},
     {file: path.join(root, "resources", "icons", "icon.png"), size: 512},
-    {file: path.join(root, "resources", "icons", "tray.png"), size: 64},
 ];
 jobs.push({svg, outputs});
+// Tray (Windows/Linux): a bolder variant that stays legible at 16-32 px.
+jobs.push({svg: fs.readFileSync(path.join(root, "assets", "tray.svg"), "utf8"), outputs: [{file: path.join(root, "resources", "icons", "tray.png"), size: 64}]});
 // macOS menu bar: monochrome "template" image (black + alpha), 16 pt at 1x and 2x.
 jobs.push({
     svg: fs.readFileSync(path.join(root, "assets", "tray-template.svg"), "utf8"),

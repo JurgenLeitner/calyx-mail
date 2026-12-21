@@ -16,6 +16,8 @@
   is minimised instead of disappearing (Settings > Window & startup, on by default).
 
 ### Changed
+- **New icon:** a white envelope on midnight blue, in the app, taskbar, tray, Dock and title
+  bar (a bolder version for the small tray icon, an outline for the macOS menu bar).
 - Releases are created as drafts, every file is downloaded and checked against its
   checksum (`scripts/verify-release.mjs`), and only then published.
 
