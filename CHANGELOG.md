@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Right-click menu** in Proton's pages and message windows: cut, copy, paste, paste
+  without formatting and select all in text fields; copy text; open a link in your browser
+  or copy it; copy an e-mail address; copy a picture. Proton's own menu on message rows is
+  unchanged.
+- **Spelling suggestions** and "Add to dictionary" in the right-click menu, and **more
+  languages**: English always, plus Russian, French, Spanish and German (right-click
+  menu or Settings > Privacy & security; macOS uses its own languages).
+- **Link hint:** with the pointer over a link to a website, its full address and "Click to
+  open in your browser" appear in the lower left corner (Settings > Privacy & security).
+- **Taskbar icon stays** when Calyx is closed to the tray on Windows and Linux: the window
+  is minimised instead of disappearing (Settings > Window & startup, on by default).
+
+### Changed
+- Releases are created as drafts, every file is downloaded and checked against its
+  checksum (`scripts/verify-release.mjs`), and only then published.
+
 ## 1.4.1 — 2026-12-18
 
 ### Fixed

@@ -54,9 +54,19 @@ Environment for development only (ignored in packaged builds):
   with `--no-ff` so history shows each feature.
 * `reference/electronmail` — unmodified ElectronMail history (read-only reference).
   Remote `electronmail-upstream` has its push URL disabled.
-* Releases: bump `package.json` version, update CHANGELOG.md, tag `vX.Y.Z`,
-  push the tag → CI builds Linux and macOS packages and attaches them; build Windows locally
-  (`npm run dist:win`) and attach to the GitHub release with `gh release upload`.
+* Releases (draft first, publish last):
+  1. Bump `package.json` (and `packaging/arch/PKGBUILD`), update CHANGELOG.md and PROJECT_STATUS.md, merge.
+  2. Tag `vX.Y.Z`, push the tag, and create a **draft**:
+     `gh release create vX.Y.Z --verify-tag --draft --title "Calyx X.Y.Z" --notes-file notes.md`.
+     The notes are the CHANGELOG section plus the licence section:
+     "Calyx is free software under the GNU General Public License v3.0 or later (`LICENSE`);
+     third-party notices are in `NOTICE.md`."
+  3. CI builds Linux and macOS and attaches them to the draft. Build Windows locally
+     (`npm run dist:win`, `node test/e2e/packaged-smoke.mjs`), write `SHA256SUMS-windows.txt`
+     (`sha256sum -b`), attach with `gh release upload`.
+  4. `node scripts/verify-release.mjs vX.Y.Z` downloads every file and checks it against the
+     attached checksums, all 12 files and the licence section.
+  5. Only then publish: `gh release edit vX.Y.Z --draft=false --latest`.
 
 ## Maintenance
 

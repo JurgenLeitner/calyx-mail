@@ -1,7 +1,7 @@
 /** Settings panel (rendered inside the shell; the Proton view is hidden meanwhile). */
 
 import type {AppInfo, NetworkDiagnostics, ShortcutKind, ShortcutStatus, StorageReport} from "../shared/ipc.js";
-import {STORAGE_ALLOWANCE_PRESETS_MB, type Prefs} from "../shared/prefs.js";
+import {SPELL_LANGUAGES, STORAGE_ALLOWANCE_PRESETS_MB, type Prefs} from "../shared/prefs.js";
 import {ACCENT_PRESETS, THEMES, THEME_IDS, type ThemeId} from "../shared/themes.js";
 import {platformKeys} from "../shared/keys.js";
 import {action, formatBytes, h, invoke} from "./dom.js";
@@ -383,7 +383,12 @@ export class SettingsPanel {
                 : this.group(
                       "Tray",
                       this.row("Show tray icon", "Quick access to Calyx from the system tray.", this.toggle("tray", t.enabled, (v) => void this.set({tray: {enabled: v}}))),
-                      this.row("Keep running in the tray when closed", "Closing the window hides it instead of quitting.", this.toggle("close-tray", t.closeToTray, (v) => void this.set({tray: {closeToTray: v}}), !t.enabled)),
+                      this.row("Keep running in the tray when closed", "Closing the window keeps Calyx running instead of quitting.", this.toggle("close-tray", t.closeToTray, (v) => void this.set({tray: {closeToTray: v}}), !t.enabled)),
+                      this.row(
+                          "Keep the taskbar icon",
+                          "When closed to the tray, Calyx stays on the taskbar (minimised) so you can see it is running and click it to come back. Off: the window hides completely.",
+                          this.toggle("keep-taskbar", t.keepTaskbarIcon, (v) => void this.set({tray: {keepTaskbarIcon: v}}), !t.enabled || !t.closeToTray),
+                      ),
                       this.row("Minimise to the tray", "Minimising hides the window from the taskbar; click the tray icon to bring it back.", this.toggle("min-tray", t.minimizeToTray, (v) => void this.set({tray: {minimizeToTray: v}}), !t.enabled)),
                   ),
             this.shortcutsGroup(),
@@ -657,6 +662,7 @@ export class SettingsPanel {
     private privacy(): Node[] {
         const p = this.prefs.privacy;
         const linux = this.info.platform === "linux";
+        const mac = this.info.platform === "darwin";
         const diag = h("div", {class: "card"}, h("div", {class: "row-desc", style: {padding: "16px"}}, "Loading…"));
         void invoke<NetworkDiagnostics>("diag:network").then((d) => {
             diag.replaceChildren(
@@ -696,6 +702,33 @@ export class SettingsPanel {
                     linux ? "On Linux, dictionaries are downloaded once from Google's servers (no text is sent). Off by default." : "Uses the operating system's spell checker. Nothing is sent over the network.",
                     this.toggle("spell", p.spellcheck, (v) => void this.set({privacy: {spellcheck: v}})),
                 ),
+                mac
+                    ? h("span")
+                    : this.row(
+                          "Spelling languages",
+                          "English is always checked. Suggestions and “Add to dictionary” are in the right-click menu, where languages can also be switched." + (linux ? " Each added language downloads its dictionary once." : ""),
+                          h(
+                              "div",
+                              {class: "segmented"},
+                              ...SPELL_LANGUAGES.map((l) => {
+                                  const chosen = p.spellLanguages;
+                                  const on = chosen.includes(l.id);
+                                  return h(
+                                      "button",
+                                      {
+                                          role: "checkbox",
+                                          "aria-checked": String(on),
+                                          "data-key": `spell:${l.id}`,
+                                          title: l.id === "en" ? "Always on" : "",
+                                          disabled: !p.spellcheck,
+                                          on: {click: () => l.id !== "en" && void this.set({privacy: {spellLanguages: on ? chosen.filter((x) => x !== l.id) : [...chosen, l.id]}})},
+                                      },
+                                      l.label,
+                                  );
+                              }),
+                          ),
+                      ),
+                this.row("Show where links lead", "When the pointer is over a link to a website, its full address appears in the lower left corner before you click.", this.toggle("link-hints", p.linkHints, (v) => void this.set({privacy: {linkHints: v}}))),
             ),
             h("section", {class: "group"}, h("h3", {class: "group-title"}, "This session"), diag),
             this.group(

@@ -187,6 +187,12 @@ export class MainWindow {
             const keep = process.platform === "darwin" || (prefs.tray.enabled && prefs.tray.closeToTray && this.deps.trayActive());
             if (!this.quitting && keep) {
                 e.preventDefault();
+                if (process.platform !== "darwin" && prefs.tray.keepTaskbarIcon) {
+                    // Stay on the taskbar (minimised, with the running mark) instead of disappearing.
+                    if (w.isFullScreen()) w.setFullScreen(false);
+                    w.minimize();
+                    return;
+                }
                 if (w.isFullScreen()) {
                     // Hiding a full-screen window on macOS leaves an empty Space behind.
                     w.once("leave-full-screen", () => w.hide());

@@ -210,6 +210,148 @@ try {
         assert.equal(shown, true);
     });
 
+    await check("closing to the tray keeps the taskbar icon (setting), or hides the window when off", async () => {
+        if (process.platform === "darwin") return;
+        const closeAndLook = async () =>
+            app.evaluate(async ({BrowserWindow}) => {
+                const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().startsWith("calyx://app"));
+                w.close();
+                await new Promise((r) => setTimeout(r, 800));
+                const r = {exists: !w.isDestroyed(), visible: w.isVisible(), minimized: w.isMinimized()};
+                if (w.isMinimized()) w.restore();
+                w.show();
+                await new Promise((r2) => setTimeout(r2, 400));
+                return r;
+            });
+        await shell.evaluate(() => window.calyx.invoke("prefs:set", {tray: {enabled: true, closeToTray: true, keepTaskbarIcon: true}}));
+        await sleep(300);
+        const kept = await closeAndLook();
+        assert.equal(kept.exists, true);
+        // Minimised (still on the taskbar), not hidden. Electron reports a minimised window as not visible.
+        assert.ok(kept.minimized || kept.visible, `the window stays on the taskbar: ${JSON.stringify(kept)}`);
+        await shell.evaluate(() => window.calyx.invoke("prefs:set", {tray: {keepTaskbarIcon: false}}));
+        await sleep(300);
+        const hidden = await closeAndLook();
+        assert.deepEqual([hidden.exists, hidden.visible, hidden.minimized], [true, false, false], "hidden completely");
+        await shell.evaluate(() => window.calyx.invoke("prefs:set", {tray: {closeToTray: false, keepTaskbarIcon: true}}));
+    });
+
+    // Synthetic page on mail.proton.me (robots.txt) for the right-click menu and link hints.
+    await proton.goto("https://mail.proton.me/robots.txt");
+    await proton.waitForLoadState("load");
+    await proton.evaluate(() => {
+        document.body.innerHTML = "";
+        document.body.style.cssText = "font: 16px sans-serif; padding: 40px";
+        const ta = document.createElement("textarea");
+        ta.id = "t";
+        ta.spellcheck = true;
+        ta.style.cssText = "width: 500px; height: 80px; font: 18px sans-serif";
+        const out = document.createElement("a");
+        out.id = "out";
+        out.href = "https://example.com/some/path?x=1";
+        out.textContent = "an outside link";
+        const inApp = document.createElement("a");
+        inApp.id = "inapp";
+        inApp.href = "https://mail.proton.me/u/0/inbox";
+        inApp.textContent = "a Proton link";
+        const p = document.createElement("p");
+        p.append(out, " · ", inApp);
+        document.body.append(ta, p);
+    });
+    await app.evaluate(({Menu}) => {
+        const build = Menu.buildFromTemplate.bind(Menu);
+        globalThis.__calyxMenus = [];
+        Menu.buildFromTemplate = (t) => {
+            globalThis.__calyxMenus.push(t);
+            const m = build(t);
+            m.popup = () => undefined;
+            return m;
+        };
+    });
+    const lastMenu = () =>
+        app.evaluate(() => {
+            const t = globalThis.__calyxMenus.at(-1) ?? [];
+            const flat = (items) => items.map((i) => ({label: i.label ?? `(${i.type})`, enabled: i.enabled !== false, checked: i.checked, submenu: i.submenu ? flat(i.submenu) : undefined}));
+            return flat(t);
+        });
+    const rightClick = async (selector, offsetX = 10) => {
+        const n = await app.evaluate(() => globalThis.__calyxMenus.length);
+        const box = await proton.locator(selector).boundingBox();
+        await proton.mouse.click(box.x + offsetX, box.y + box.height / 2, {button: "right"});
+        for (let i = 0; i < 20 && (await app.evaluate(() => globalThis.__calyxMenus.length)) === n; i++) await sleep(100);
+        return lastMenu();
+    };
+
+    await check("right-click on a link offers open in browser and copy; Copy link works", async () => {
+        const m = await rightClick("#out");
+        assert.deepEqual(m.map((i) => i.label), ["Open link in browser", "Copy link"]);
+        const copied = await app.evaluate(({clipboard}) => {
+            clipboard.writeText("");
+            globalThis.__calyxMenus.at(-1).find((i) => i.label === "Copy link").click();
+            return clipboard.readText();
+        });
+        assert.equal(copied, "https://example.com/some/path?x=1");
+        const inApp = await rightClick("#inapp");
+        assert.deepEqual(inApp.map((i) => i.label), ["Copy link"], "Proton's own links are not sent to the browser");
+    });
+
+    await check("right-click in a text field: edit commands, spelling suggestions and languages", async () => {
+        await shell.evaluate((on) => window.calyx.invoke("prefs:set", {privacy: {spellcheck: on}}), process.platform !== "linux");
+        await sleep(300);
+        await proton.locator("#t").click();
+        await proton.keyboard.type("This sentense has a mistake ");
+        await sleep(1500);
+        // Right-click on "sentense" (the second word).
+        const m = await rightClick("#t", 70);
+        const labels = m.map((i) => i.label);
+        for (const l of ["Cut", "Copy", "Paste", "Select all", "Spelling"]) assert.ok(labels.includes(l), `${l} in ${labels}`);
+        const spelling = m.find((i) => i.label === "Spelling").submenu.map((i) => i.label);
+        assert.equal(spelling[0], "Check spelling");
+        if (process.platform !== "darwin") assert.ok(["English", "Russian", "French", "Spanish", "German"].every((l) => spelling.includes(l)));
+        if (process.platform === "win32") {
+            assert.ok(labels.includes("Add to dictionary"), `misspelling found: ${labels}`);
+            assert.ok(labels.includes("sentence"), `suggestion offered: ${labels}`);
+        } else {
+            console.log(`       spelling on ${process.platform}: ${labels.slice(0, 4).join(", ")}`);
+        }
+        await app.evaluate(({clipboard}) => clipboard.writeText(""));
+        const empty = await rightClick("#t", 70);
+        assert.equal(empty.find((i) => i.label === "Paste")?.enabled, false, "Paste is greyed with an empty clipboard");
+        // Adding a language from the menu changes the preference.
+        if (process.platform !== "darwin" && process.platform !== "linux") {
+            await app.evaluate(() => globalThis.__calyxMenus.at(-1).find((i) => i.label === "Spelling").submenu.find((i) => i.label === "French").click());
+            await sleep(300);
+            const langs = await shell.evaluate(() => window.calyx.invoke("prefs:get").then((p) => p.privacy.spellLanguages));
+            assert.deepEqual(langs, ["en", "fr"]);
+            await shell.evaluate(() => window.calyx.invoke("prefs:set", {privacy: {spellLanguages: ["en"]}}));
+        }
+        await proton.keyboard.press("Escape");
+    });
+
+    await check("hovering a link shows where it leads; Proton links and the off switch show nothing", async () => {
+        const hint = () => proton.evaluate(() => {
+            const el = document.getElementById("calyx-link-hint");
+            return el && getComputedStyle(el).display !== "none" ? el.textContent : null;
+        });
+        await proton.hover("#out");
+        await sleep(400);
+        const shown = await hint();
+        assert.equal(shown, "https://example.com/some/path?x=1  ·  Click to open in your browser", `hint: ${JSON.stringify(shown)}`);
+        await proton.screenshot({path: path.join(out, "05-link-hint.png")});
+        await proton.mouse.move(5, 300);
+        await sleep(400);
+        assert.equal(await hint(), null, "step 1");
+        await proton.hover("#inapp");
+        await sleep(400);
+        assert.equal(await hint(), null, "step 2");
+        await shell.evaluate(() => window.calyx.invoke("prefs:set", {privacy: {linkHints: false}}));
+        await sleep(200);
+        await proton.hover("#out");
+        await sleep(400);
+        assert.equal(await hint(), null, "step 3");
+        await shell.evaluate(() => window.calyx.invoke("prefs:set", {privacy: {linkHints: true}}));
+    });
+
     await check("IPC rejects unknown actions and channels", async () => {
         const r = await shell.evaluate(async () => {
             const a = await window.calyx.invoke("app:action", "rm -rf").then(() => "accepted", () => "rejected");

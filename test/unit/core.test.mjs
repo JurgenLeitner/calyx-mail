@@ -284,3 +284,27 @@ test("message window URL is built only from a valid label and message ID", () =>
     assert.equal(readerUrl("/u/0/in box", id), null);
     assert.equal(readerUrl(null, id), null);
 });
+
+test("prefs: spelling languages keep English, drop unknown ids; taskbar icon and link hints default on", () => {
+    const d = prefs.defaultPrefs();
+    assert.deepEqual(d.privacy.spellLanguages, ["en"]);
+    assert.equal(d.privacy.linkHints, true);
+    assert.equal(d.tray.keepTaskbarIcon, true);
+    const s = prefs.sanitizePrefs({privacy: {spellLanguages: ["de", "xx", "__proto__", "fr"], linkHints: "yes"}, tray: {keepTaskbarIcon: false}});
+    assert.deepEqual(s.privacy.spellLanguages, ["en", "fr", "de"]);
+    assert.equal(s.privacy.linkHints, true);
+    assert.equal(s.tray.keepTaskbarIcon, false);
+});
+
+test("link hints: outside web links only, shown as the browser would open them", () => {
+    const menu = require(path.join(dist, "main", "context-menu.js"));
+    const inApp = (u) => /^https:\/\/(mail|account)\.proton\.me\//.test(u);
+    assert.equal(menu.linkHintText("https://example.com/a?b=1", inApp), "https://example.com/a?b=1  ·  Click to open in your browser");
+    assert.equal(menu.linkHintText("https://раураl.com/", inApp), "https://xn--l-7sba6dbr.com/  ·  Click to open in your browser", "look-alike domains are shown in punycode");
+    assert.equal(menu.linkHintText("https://mail.proton.me/u/0/inbox", inApp), null);
+    assert.equal(menu.linkHintText("mailto:someone@example.invalid", inApp), null);
+    assert.equal(menu.linkHintText("javascript:alert(1)", inApp), null);
+    assert.equal(menu.linkHintText("", inApp), null);
+    assert.ok(menu.linkHintText(`https://example.com/${"x".repeat(500)}`, inApp).length < 360);
+    assert.equal(menu.mailAddress("mailto:a%40b@example.invalid?subject=x"), "a@b@example.invalid");
+});
