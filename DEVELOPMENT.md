@@ -13,7 +13,7 @@ src/preload/    shell-only preload (sandboxed; no local imports allowed)
 src/renderer/   shell UI: index.html, shell.css (design system), shell.ts, settings.ts
 src/shared/     themes (tokens), CSS generation, prefs schema, IPC contract
 resources/      proton/refinements.css, icons
-assets/         icon.svg, tray.svg, tray-template.svg (sources)   build/  icon.png, installer.nsh
+assets/         icon-art.png (artwork), icon.svg, tray-template.svg (sources)   build/  icon.png, installer.nsh
 test/unit/      node:test unit tests     test/e2e/ Playwright-driven Electron tests
 packaging/arch/ PKGBUILD                 .github/workflows/  CI builds
 ```

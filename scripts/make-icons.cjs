@@ -6,14 +6,16 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const jobs = [];
-const svg = fs.readFileSync(path.join(root, "assets", "icon.svg"), "utf8");
+// The artwork is a bitmap (assets/icon-art.png); inline it so the data: page can load it.
+const art = `data:image/png;base64,${fs.readFileSync(path.join(root, "assets", "icon-art.png")).toString("base64")}`;
+const svg = fs.readFileSync(path.join(root, "assets", "icon.svg"), "utf8").replace('href="icon-art.png"', `href="${art}"`);
 const outputs = [
     {file: path.join(root, "build", "icon.png"), size: 1024},
     {file: path.join(root, "resources", "icons", "icon.png"), size: 512},
 ];
 jobs.push({svg, outputs});
-// Tray (Windows/Linux): a bolder variant that stays legible at 16-32 px.
-jobs.push({svg: fs.readFileSync(path.join(root, "assets", "tray.svg"), "utf8"), outputs: [{file: path.join(root, "resources", "icons", "tray.png"), size: 64}]});
+// Tray (Windows/Linux): the tile edge to edge, so it stays as large as possible at 16-32 px.
+jobs.push({svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><image href="${art}" x="0" y="0" width="1024" height="1024"/></svg>`, outputs: [{file: path.join(root, "resources", "icons", "tray.png"), size: 64}]});
 // macOS menu bar: monochrome "template" image (black + alpha), 16 pt at 1x and 2x.
 jobs.push({
     svg: fs.readFileSync(path.join(root, "assets", "tray-template.svg"), "utf8"),

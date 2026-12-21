@@ -1,6 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <g fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="2.3" y="4.3" width="15.4" height="11.4" rx="2.2"/>
-    <path d="M3.4 5.6 10 10.6l6.6-5"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="120 110 760 780">
+  <!-- Silhouette of the origami bird for the macOS menu bar (template image: black + alpha). -->
+  <path fill="#000" d="M145 237 475 352 395 140 580 300 612 425 740 372 848 448 765 455 695 605 440 725 285 870 240 755 450 605 230 412Z"/>
 </svg>
