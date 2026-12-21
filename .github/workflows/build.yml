@@ -72,6 +72,7 @@ jobs:
       - name: End-to-end tests
         run: node test/e2e/run.mjs
       - name: Attachment viewer tests
+        timeout-minutes: 15
         run: node test/e2e/attachments.mjs
       - name: Mailbox tests (macOS - gear hidden, dates and message windows on, rest Proton's)
         run: node test/e2e/mailbox.mjs

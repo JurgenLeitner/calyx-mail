@@ -553,7 +553,20 @@ try {
         assert.equal(fs.existsSync(tempDir), false);
     });
 } finally {
-    if (app) await app.close().catch(() => undefined);
+    // Electron occasionally hangs on shutdown on macOS CI: give it 15 s, then end it.
+    if (app) {
+        const proc = app.process();
+        const closed = await Promise.race([app.close().then(() => true, () => true), sleep(15000).then(() => false)]);
+        if (!closed) {
+            console.log("note: the app did not close within 15 s; ended it");
+            try {
+                proc.kill("SIGKILL");
+            } catch {
+                /* already gone */
+            }
+            await sleep(2000);
+        }
+    }
 }
 
 await check("no attachment content anywhere in the profile after all runs", async () => {
