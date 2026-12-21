@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.1 — 2026-12-21
+
+### Added
+- **Pasted text in your font.** Text pasted into an e-mail you are writing takes the font and
+  size you choose (Helvetica 14 px to start with), keeping bold, lists, links and colours.
+  *Settings → Mailbox layout → Writing* chooses the font and size, or *Plain text* (no
+  formatting at all) or *As copied* (as before). Pictures paste as usual.
+
 ## 1.5.0 — 2026-12-21
 
 ### Added

@@ -69,6 +69,12 @@ security-sensitive work, unchanged; Calyx adds presentation only.**
   The link hint is a text-only element added by isolated world 1005 when Chromium
   reports a hovered link; it shows the address as the browser would open it
   (look-alike domains in punycode), loads nothing and reads nothing from the page.
+* **Pasted text (isolated world 1006).** In Proton's composer frame a capture-phase
+  paste listener restyles a copy of the clipboard's HTML (font and size only; style
+  sheets, scripts, comments and classes are dropped) or turns plain text into HTML, and
+  hands it to Proton's editor as a normal paste, so Proton's own paste sanitising still
+  runs. Pastes with files (pictures) are not touched. The font comes from a fixed list;
+  nothing is stored or sent.
 * **Spelling.** Windows and macOS use the system's spell checker. On Linux, Chromium
   downloads each chosen dictionary once from Google (no text is sent), so spell
   checking is off by default there and that one host is allowed only while it is on.
