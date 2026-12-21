@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.1 — 2026-12-21
 
 ### Added
 - **Pasted text in your font.** Text pasted into an e-mail you are writing takes the font and
