@@ -24,7 +24,7 @@ const copyStatic = (srcDir, outDir) => {
         const from = path.join(srcDir, e.name);
         const to = path.join(outDir, e.name);
         if (e.isDirectory()) copyStatic(from, to);
-        else if (/\.(html|css|svg)$/.test(e.name)) {
+        else if (/\.(html|css|svg|png)$/.test(e.name)) {
             fs.mkdirSync(outDir, {recursive: true});
             fs.copyFileSync(from, to);
         }

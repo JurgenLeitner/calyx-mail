@@ -13,7 +13,7 @@ src/preload/    shell-only preload (sandboxed; no local imports allowed)
 src/renderer/   shell UI: index.html, shell.css (design system), shell.ts, settings.ts
 src/shared/     themes (tokens), CSS generation, prefs schema, IPC contract
 resources/      proton/refinements.css, icons
-assets/         icon-art.png (artwork), icon.svg, tray-template.svg (sources)   build/  icon.png, installer.nsh
+assets/         icon-art.png (app icon artwork), tray-template.svg (macOS menu bar)   build/  icon.png, installer.nsh
 test/unit/      node:test unit tests     test/e2e/ Playwright-driven Electron tests
 packaging/arch/ PKGBUILD                 .github/workflows/  CI builds
 ```
@@ -27,7 +27,7 @@ npm run dev            # build + run with DevTools available
 npm run typecheck
 npm test               # unit tests
 npm run test:e2e       # launches the real app with a throw-away profile (public sign-in page only)
-npm run icons          # re-render icons from assets/*.svg
+npm run icons          # re-make icons from assets/ (artwork pixels copied as-is)
 npm run dist:win       # Windows installer + portable  → release/
 npm run dist:linux     # AppImage + pacman + tar.gz (run on Linux / CI)
 npm run dist:mac       # dmg + zip, arm64 + x64, ad-hoc signed (macOS only; CI)

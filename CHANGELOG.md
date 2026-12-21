@@ -17,7 +17,8 @@
 
 ### Changed
 - **New icon:** an iridescent origami bird on a soft blue-violet tile, in the app, taskbar,
-  tray and Dock; its silhouette in the title bar and the macOS menu bar.
+  tray, Dock and title bar, in the artwork's exact colours (the macOS menu bar shows its
+  silhouette, as macOS requires).
 - Releases are created as drafts, every file is downloaded and checked against its
   checksum (`scripts/verify-release.mjs`), and only then published.
 
