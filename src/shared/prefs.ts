@@ -63,6 +63,8 @@ export interface Prefs {
         closeToTray: boolean;
         /** Minimising the window hides it to the tray instead of the taskbar. */
         minimizeToTray: boolean;
+        /** Windows/Linux: closing to the tray minimises the window, so its taskbar icon stays. */
+        keepTaskbarIcon: boolean;
         startMinimized: boolean;
     };
     startup: {
@@ -96,6 +98,10 @@ export interface Prefs {
         /** Block scripts/styles/fonts/frames/XHR to non-Proton hosts (remote images still follow Proton's settings). */
         blockThirdPartyRequests: boolean;
         spellcheck: boolean;
+        /** Spell checker languages (ids from SPELL_LANGUAGES); English is always included. */
+        spellLanguages: string[];
+        /** Show where a link leads when the pointer is over it. */
+        linkHints: boolean;
         /** Hide Proton's AI assistant (Lumo) entry points and block its host. Calyx itself has no AI. */
         hideProtonAi: boolean;
     };
@@ -110,6 +116,15 @@ export interface Prefs {
 export const STORAGE_ALLOWANCE_PRESETS_MB = [100, 250, 500, 1024] as const;
 export const MIN_ALLOWANCE_MB = 50;
 export const MAX_ALLOWANCE_MB = 20480;
+
+/** Spell checker languages and the engine's codes for them. */
+export const SPELL_LANGUAGES = [
+    {id: "en", label: "English", codes: ["en-US", "en-GB"]},
+    {id: "ru", label: "Russian", codes: ["ru"]},
+    {id: "fr", label: "French", codes: ["fr"]},
+    {id: "es", label: "Spanish", codes: ["es"]},
+    {id: "de", label: "German", codes: ["de"]},
+];
 
 export const defaultPrefs = (): Prefs => ({
     version: 1,
@@ -144,6 +159,7 @@ export const defaultPrefs = (): Prefs => ({
         enabled: true,
         closeToTray: false,
         minimizeToTray: false,
+        keepTaskbarIcon: true,
         startMinimized: false,
     },
     startup: {
@@ -168,6 +184,8 @@ export const defaultPrefs = (): Prefs => ({
         blockProtonTelemetry: true,
         blockThirdPartyRequests: true,
         spellcheck: true,
+        spellLanguages: ["en"],
+        linkHints: true,
         hideProtonAi: true,
     },
     window: {
@@ -259,6 +277,7 @@ export const sanitizePrefs = (input: unknown): Prefs => {
             enabled: bool(t["enabled"], d.tray.enabled),
             closeToTray: bool(t["closeToTray"], d.tray.closeToTray),
             minimizeToTray: bool(t["minimizeToTray"], d.tray.minimizeToTray),
+            keepTaskbarIcon: bool(t["keepTaskbarIcon"], d.tray.keepTaskbarIcon),
             startMinimized: bool(t["startMinimized"], d.tray.startMinimized),
         },
         startup: {
@@ -283,6 +302,8 @@ export const sanitizePrefs = (input: unknown): Prefs => {
             blockProtonTelemetry: bool(p["blockProtonTelemetry"], d.privacy.blockProtonTelemetry),
             blockThirdPartyRequests: bool(p["blockThirdPartyRequests"], d.privacy.blockThirdPartyRequests),
             spellcheck: bool(p["spellcheck"], d.privacy.spellcheck),
+            spellLanguages: SPELL_LANGUAGES.map((x) => x.id).filter((id) => id === "en" || (Array.isArray(p["spellLanguages"]) && p["spellLanguages"].includes(id))),
+            linkHints: bool(p["linkHints"], d.privacy.linkHints),
             hideProtonAi: bool(p["hideProtonAi"], d.privacy.hideProtonAi),
         },
         window: {

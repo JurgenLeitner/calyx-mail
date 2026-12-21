@@ -8,7 +8,6 @@ const svg = (body: string, extra = ""): string =>
 
 export const ICONS = {
     /** Brand mark: three sepals cradling an envelope fold. */
-    brand: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6c1.9 2 2.9 4.2 2.9 6.6 0 1.1-.2 2.1-.6 3.1L12 14.5l-2.3-2.2a8 8 0 0 1-.6-3.1c0-2.4 1-4.6 2.9-6.6Z" opacity=".95"/><path fill="currentColor" d="M3.2 8.4c2.7-.2 5 .5 6.8 2l2 1.9-2.3 3.4C6.3 15.6 4 13.3 3.2 8.4Z" opacity=".72"/><path fill="currentColor" d="M20.8 8.4c-.8 4.9-3.1 7.2-6.5 7.3L12 12.3l2-1.9c1.8-1.5 4.1-2.2 6.8-2Z" opacity=".72"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M5 15.2v3.3c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5v-3.3M5.6 16.6 12 20l6.4-3.4"/></svg>`,
     sidebar: svg(`<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/><path d="M6 8h1.5M6 11h1.5"/>`),
     reload: svg(`<path d="M20 11.5A8 8 0 1 1 17.7 6"/><path d="M20 4.5V9h-4.5"/>`),
     back: svg(`<path d="M15 18l-6-6 6-6"/>`),

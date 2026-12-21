@@ -11,6 +11,7 @@ import {httpCacheBudgetMB, type Prefs} from "../shared/prefs.js";
 import {resolveActiveTheme, shellVariables} from "../shared/proton-css.js";
 import {APP_ID, APP_NAME, PROTON_PARTITION, PROTON_SETTINGS_URL, RESOURCES_ROOT, UI_ORIGIN} from "./constants.js";
 import {AttachmentService} from "./attachments.js";
+import {applySpelling, attachLinkHints, installTextMenus} from "./context-menu.js";
 import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, handleClassicDownload, resolveDownloadFolder, revealFile, saveBytes, TrayController} from "./desktop.js";
 import {canInstallUpdateFromFile, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
 import {checkForUpdates} from "./updater.js";
@@ -25,6 +26,7 @@ import {
     applyShellPermissions,
     devToolsAllowed,
     installWebContentsGuards,
+    isInAppProtonUrl,
     openExternalSafely,
     registerPrivilegedSchemes,
     registerUiProtocol,
@@ -57,6 +59,7 @@ if (firstRun && process.platform === "linux") {
     // On Linux Chromium downloads spelling dictionaries from Google; opt-in only.
     prefsStore.update({privacy: {spellcheck: false}});
 }
+const linkHints = (wc: Electron.WebContents): void => attachLinkHints(wc, {enabled: () => prefsStore.get().privacy.linkHints, isInApp: (url) => isInAppProtonUrl(url)});
 
 let safeMode = process.argv.includes("--safe-mode");
 
@@ -157,7 +160,13 @@ async function bootstrap(): Promise<void> {
         allowHost: (host) => process.platform === "linux" && prefsStore.get().privacy.spellcheck && host === "redirector.gvt1.com",
     });
     applyProtonPermissions(protonSession, () => prefsStore.get().notifications.enabled);
-    protonSession.setSpellCheckerEnabled(prefsStore.get().privacy.spellcheck);
+    applySpelling(protonSession, prefsStore.get().privacy);
+    installTextMenus({
+        privacy: () => prefsStore.get().privacy,
+        setPrivacy: (patch) => prefsStore.update({privacy: patch}),
+        openLink: (url) => openExternalSafely(url),
+        isInApp: (url) => isInAppProtonUrl(url),
+    });
 
     const protonWindowOptions = (): Electron.BrowserWindowConstructorOptions => ({
         width: 1000,
@@ -281,6 +290,7 @@ async function bootstrap(): Promise<void> {
             // Proton's page title contains the subject and address; keep them out of the window list.
             win.on("page-title-updated", (e) => e.preventDefault());
             presentation.attach(win.webContents);
+            linkHints(win.webContents);
             attachments.attachToProton(win.webContents, true);
             return win;
         },
@@ -308,7 +318,7 @@ async function bootstrap(): Promise<void> {
         if (next.tray.enabled !== prev.tray.enabled) tray.sync(next.tray.enabled);
         if (next.attachments.openOnClick !== prev.attachments.openOnClick || next.attachments.messageWindows !== prev.attachments.messageWindows) attachments.refreshClickHandler();
         if (next.startup.launchAtLogin !== prev.startup.launchAtLogin) applyLaunchAtLogin(next.startup.launchAtLogin);
-        if (next.privacy.spellcheck !== prev.privacy.spellcheck) protonSession.setSpellCheckerEnabled(next.privacy.spellcheck);
+        if (next.privacy.spellcheck !== prev.privacy.spellcheck || next.privacy.spellLanguages.join() !== prev.privacy.spellLanguages.join()) applySpelling(protonSession, next.privacy);
         if (next.notifications.unreadBadge !== prev.notifications.unreadBadge && mainWindow) {
             applyUnreadBadge(mainWindow.win, 0, null);
             mainWindow.pushState();
@@ -341,6 +351,7 @@ function createMainWindow(): void {
         trayActive: () => tray.active,
     });
     presentation.attach(mainWindow.proton.webContents);
+    linkHints(mainWindow.proton.webContents);
     attachments.attachToProton(mainWindow.proton.webContents);
     mailbox.attach(mainWindow.proton.webContents);
     mainWindow.proton.webContents.on("did-create-window", (child) => presentation.attach(child.webContents));

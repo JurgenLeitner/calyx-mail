@@ -13,7 +13,7 @@ src/preload/    shell-only preload (sandboxed; no local imports allowed)
 src/renderer/   shell UI: index.html, shell.css (design system), shell.ts, settings.ts
 src/shared/     themes (tokens), CSS generation, prefs schema, IPC contract
 resources/      proton/refinements.css, icons
-assets/         icon.svg (source)       build/  icon.png, installer.nsh
+assets/         icon-art.png (app icon artwork), tray-template.svg (macOS menu bar)   build/  icon.png, installer.nsh
 test/unit/      node:test unit tests     test/e2e/ Playwright-driven Electron tests
 packaging/arch/ PKGBUILD                 .github/workflows/  CI builds
 ```
@@ -27,7 +27,7 @@ npm run dev            # build + run with DevTools available
 npm run typecheck
 npm test               # unit tests
 npm run test:e2e       # launches the real app with a throw-away profile (public sign-in page only)
-npm run icons          # re-render icons from assets/icon.svg
+npm run icons          # re-make icons from assets/ (artwork pixels copied as-is)
 npm run dist:win       # Windows installer + portable  → release/
 npm run dist:linux     # AppImage + pacman + tar.gz (run on Linux / CI)
 npm run dist:mac       # dmg + zip, arm64 + x64, ad-hoc signed (macOS only; CI)
@@ -54,9 +54,19 @@ Environment for development only (ignored in packaged builds):
   with `--no-ff` so history shows each feature.
 * `reference/electronmail` — unmodified ElectronMail history (read-only reference).
   Remote `electronmail-upstream` has its push URL disabled.
-* Releases: bump `package.json` version, update CHANGELOG.md, tag `vX.Y.Z`,
-  push the tag → CI builds Linux and macOS packages and attaches them; build Windows locally
-  (`npm run dist:win`) and attach to the GitHub release with `gh release upload`.
+* Releases (draft first, publish last):
+  1. Bump `package.json` (and `packaging/arch/PKGBUILD`), update CHANGELOG.md and PROJECT_STATUS.md, merge.
+  2. Tag `vX.Y.Z`, push the tag, and create a **draft**:
+     `gh release create vX.Y.Z --verify-tag --draft --title "Calyx X.Y.Z" --notes-file notes.md`.
+     The notes are the CHANGELOG section plus the licence section:
+     "Calyx is free software under the GNU General Public License v3.0 or later (`LICENSE`);
+     third-party notices are in `NOTICE.md`."
+  3. CI builds Linux and macOS and attaches them to the draft. Build Windows locally
+     (`npm run dist:win`, `node test/e2e/packaged-smoke.mjs`), write `SHA256SUMS-windows.txt`
+     (`sha256sum -b`), attach with `gh release upload`.
+  4. `node scripts/verify-release.mjs vX.Y.Z` downloads every file and checks it against the
+     attached checksums, all 12 files and the licence section.
+  5. Only then publish: `gh release edit vX.Y.Z --draft=false --latest`.
 
 ## Maintenance
 

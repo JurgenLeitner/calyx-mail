@@ -38,4 +38,5 @@ project and is not affiliated with or endorsed by Proton AG.
   - **SheetJS Community Edition** 0.20.3 — © SheetJS LLC, Apache License 2.0
     (from the official SheetJS distribution).
   - **fflate** 0.8.4 — © Arjun Barrett, MIT.
-- Calyx icons and app icon are original work for this project.
+- Calyx's interface icons are original work for this project. The app icon artwork
+  (`assets/icon-art.png`, the origami bird) was supplied by the project owner for Calyx.

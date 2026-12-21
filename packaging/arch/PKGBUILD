@@ -2,7 +2,7 @@
 # Repackages the prebuilt release tarball as a native Arch package.
 # Usage: place calyx-${pkgver}.tar.gz (from the GitHub release) next to this file, then: makepkg -si
 pkgname=calyx-bin
-pkgver=1.4.1
+pkgver=1.5.0
 pkgrel=1
 pkgdesc="Lightweight, privacy-first desktop interface for Proton Mail"
 arch=('x86_64')

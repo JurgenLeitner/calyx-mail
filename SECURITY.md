@@ -62,6 +62,16 @@ security-sensitive work, unchanged; Calyx adds presentation only.**
   (same `persist:proton` session, same navigation guards, sandbox and CSS) whose
   URL is built only from a validated label and message ID; its window title is fixed
   so the subject and address stay out of the window list.
+* **Right-click menu and link hint.** The menu is built in the main process from
+  what Chromium reports for the click (link, selection, misspelled word); nothing is
+  injected for it. "Open link in browser" uses the same safe opener as clicked links
+  (http, https and mailto only); Proton's own links are never sent to the browser.
+  The link hint is a text-only element added by isolated world 1005 when Chromium
+  reports a hovered link; it shows the address as the browser would open it
+  (look-alike domains in punycode), loads nothing and reads nothing from the page.
+* **Spelling.** Windows and macOS use the system's spell checker. On Linux, Chromium
+  downloads each chosen dictionary once from Google (no text is sent), so spell
+  checking is off by default there and that one host is allowed only while it is on.
 * Proton's settings gear and (Windows/Linux, optional) its upgrade button are only
   hidden with CSS. *Settings → Mailbox layout → Proton Mail settings* opens
   `https://account.proton.me/mail` in your default browser, which has its own

@@ -15,7 +15,6 @@ let lastBadge = -1;
 
 // ------------------------------------------------------------------ icons & buttons
 
-setIcon($("brand-mark"), "brand");
 setIcon($("btn-sidebar"), "sidebar");
 setIcon($("btn-reload"), "reload");
 setIcon($("btn-back"), "back");

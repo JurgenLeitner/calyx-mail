@@ -44,6 +44,8 @@ Tick what works, describe what doesn't.
 - [ ] Settings → Window & startup → *Show icon in the menu bar*: a small black-and-white leaf icon appears and adapts to light/dark menu bars; its menu works.
 - [ ] The Dock icon shows a red badge with the unread count.
 - [ ] Launch at login (Settings → Window & startup) starts Calyx after logging in again.
+- [ ] Right-click in a message you are writing: Cut, Copy, Paste, Paste without formatting, Select all and Spelling; a misspelled word offers suggestions.
+- [ ] Right-click a link in an e-mail: Open link in browser and Copy link work. Hovering it shows its address in the lower left corner.
 
 **Overall**
 - [ ] Anything that looks wrong, cramped, blurry or un-Mac-like? Screenshots welcome (no private content).

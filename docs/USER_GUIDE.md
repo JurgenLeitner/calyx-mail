@@ -109,9 +109,27 @@ make Proton's Download buttons open the viewer too, choose whether attachments i
 a message window (opened by double-click) open the viewer or are saved, and choose
 whether to be asked where to save or use a fixed folder.
 
+## Right-click, spelling and links
+**Right-click** in a text field for cut, copy, paste, *paste without formatting* and
+select all; on selected text to copy it; on a link to open it in your browser or copy
+it (e-mail addresses: *Copy address*); on a picture to copy it. Proton's own menu on
+message rows works as before.
+
+**Spelling:** misspelled words are underlined; right-click one for suggestions or
+*Add to dictionary*. English is always checked; add Russian, French, Spanish or German
+under *Spelling* in the right-click menu or in *Settings → Privacy & security*
+(macOS uses the languages chosen in System Settings). On Linux spell checking is off
+until you turn it on, because the dictionaries are downloaded once from Google.
+
+**Links:** with the pointer over a link to a website, its full address appears in the
+lower left corner with *Click to open in your browser*, so you can check where it
+really goes. Turn it off in *Settings → Privacy & security → Show where links lead*.
+
 ## Tray, shortcuts and updates
 *Settings → Window & startup*: show the tray icon, keep running in the tray when
-closed, **minimise to the tray** (the window leaves the taskbar when minimised;
+closed (on Windows and Linux the window then stays **minimised on the taskbar**, so
+you can see Calyx is running; turn off *Keep the taskbar icon* to hide it completely),
+**minimise to the tray** (the window leaves the taskbar when minimised;
 click the tray icon to bring it back), launch at login, and **add or remove the
 desktop and Start-menu shortcuts**. Windows does not let apps pin themselves to
 the taskbar: start Calyx, right-click its taskbar button and choose *Pin to taskbar*.

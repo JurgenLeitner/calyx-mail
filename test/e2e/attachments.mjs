@@ -371,6 +371,10 @@ try {
         assert.deepEqual(tempFiles(), []);
     });
 
+    await check("while viewers are open, no attachment content is on disk (UTF-8 or UTF-16)", async () => {
+        assert.deepEqual(markerHits(profile), []);
+    });
+
     await check("Open in another app uses a private temporary copy, deleted when the viewer closes", async () => {
         await v2.locator("#btn-external").click();
         await v2.locator("#modal button", {hasText: "Open"}).click();

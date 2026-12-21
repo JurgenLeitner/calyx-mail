@@ -135,6 +135,7 @@ security model is exactly the one Proton ships.
 | 2026-12-17 | Proton diagnostic telemetry blocked by default (toggle) | "No telemetry" requirement |
 | 2026-12-17 | GPU shader disk cache disabled | Saves ~10 MB with negligible cost |
 | 2026-12-17 | Linux spell-check opt-in | Chromium fetches dictionaries from Google on Linux |
+| 2026-12-21 | Native right-click menu (main process, from Chromium's context-menu data) with spelling languages; link hint in isolated world 1005; closing to the tray minimises (taskbar icon stays); draft-first releases with `scripts/verify-release.mjs` | Ported from Central Station; Proton has no menu for text and links, and Electron shows no status bar |
 | 2026-12-17 | GPL-3.0-or-later | Compatible with ElectronMail and Proton WebClients licences |
 | 2026-12-18 | Minimise to tray (option), tray update items, desktop/Start-menu shortcuts managed in Settings; installer shortcut page | User request; Windows cannot pin to the taskbar programmatically, so guidance only |
 | 2026-12-18 | Updates: manual check (opens releases page) and install-from-file with SHA-256 check; no background updater | Private repository; no background network activity |

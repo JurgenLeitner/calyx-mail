@@ -1,18 +1,30 @@
 // Render assets/icon.svg to PNGs with Electron's own renderer (no external tools).
 // Usage: npm run icons
-const {app, BrowserWindow} = require("electron");
+const {app, BrowserWindow, nativeImage} = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const jobs = [];
-const svg = fs.readFileSync(path.join(root, "assets", "icon.svg"), "utf8");
-const outputs = [
-    {file: path.join(root, "build", "icon.png"), size: 1024},
-    {file: path.join(root, "resources", "icons", "icon.png"), size: 512},
-    {file: path.join(root, "resources", "icons", "tray.png"), size: 64},
+// App and tray icons: the artwork's own pixels, resized only (no page rendering, so no colour
+// management touches them). The app icon sits on the standard 896 px tile with a 64 px margin.
+const artImage = () => nativeImage.createFromPath(path.join(root, "assets", "icon-art.png"));
+const bitmaps = [
+    {file: path.join(root, "build", "icon.png"), size: 1024, tile: 896},
+    {file: path.join(root, "resources", "icons", "icon.png"), size: 512, tile: 448},
+    {file: path.join(root, "resources", "icons", "tray.png"), size: 64, tile: 64},
+    {file: path.join(root, "src", "renderer", "brand.png"), size: 64, tile: 64},
 ];
-jobs.push({svg, outputs});
+const writeBitmap = ({file, size, tile}) => {
+    const art = artImage().resize({width: tile, height: tile, quality: "best"});
+    const src = art.toBitmap(); // BGRA
+    const out = Buffer.alloc(size * size * 4); // transparent
+    const off = (size - tile) / 2;
+    for (let y = 0; y < tile; y++) src.copy(out, ((y + off) * size + off) * 4, y * tile * 4, (y + 1) * tile * 4);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, nativeImage.createFromBitmap(out, {width: size, height: size}).toPNG());
+    console.log("wrote", path.relative(root, file));
+};
 // macOS menu bar: monochrome "template" image (black + alpha), 16 pt at 1x and 2x.
 jobs.push({
     svg: fs.readFileSync(path.join(root, "assets", "tray-template.svg"), "utf8"),
@@ -29,6 +41,7 @@ app.on("window-all-closed", () => undefined);
 app.commandLine.appendSwitch("force-device-scale-factor", "2");
 app.whenReady().then(async () => {
     const logical = 512;
+    for (const b of bitmaps) writeBitmap(b);
     for (const {svg, outputs} of jobs) await render(svg, outputs, logical);
     app.quit();
 });
