@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — 2026-12-21
 
 ### Added
 - **Right-click menu** in Proton's pages and message windows: cut, copy, paste, paste
