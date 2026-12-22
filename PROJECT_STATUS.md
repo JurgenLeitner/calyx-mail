@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-21 — v1.5.1_
+_Last updated: 2026-12-22 — v1.5.1_
 
 ## Where things are
 
@@ -19,7 +19,7 @@ _Last updated: 2026-12-21 — v1.5.1_
 | M1 Foundation | ✅ | Identity "Calyx" (`app.calyx.mail`), own icon/data dir; direct Proton connectivity; no Bridge/DB/sync; basic storage mgmt |
 | M2 Visual redesign | ✅ (signed-in mailbox look to be verified by owner) | Design system, 6 themes, shell, settings, token + refinement layers, AI hiding, sign-in fixes |
 | M3 Storage & desktop | ✅ | Cache cap, monitoring, cleanup, crash-dump removal, notifications, badge, tray, shortcuts, downloads, autostart |
-| M4 Testing & hardening | ✅ automated / ⏳ manual | Unit 14/14, E2E 15/15, packaged smoke pass; signed-in checklist in docs/TESTING.md pending (owner) |
+| M4 Testing & hardening | ✅ automated / ⏳ manual | v1.5.1: unit 34/34 (Windows, macOS, Linux); app tests on Windows and macOS only: main 22/22, attachments 28/28, mailbox 9/9 (macOS 7/7), Office 11/11, pasted text 7/7; packaged smoke pass on Windows and macOS (Intel). The app tests do not run on Linux. Owner confirmed pasted text works in Proton's own composer (2026-12-22); rest of the signed-in checklist in docs/TESTING.md pending |
 | M6 Desktop integration | ✅ automated / ⏳ manual | Minimise to tray, tray update items, shortcuts in Settings, installer shortcut page (compiled; install run by owner) |
 | M7 Attachment viewer | ✅ automated / ⏳ manual | In-memory capture via Proton's own decryption; sandboxed viewer windows; 25 e2e checks incl. disk use, crash and shutdown cleanup; signed-in check by owner |
 | M8 macOS | ✅ released in 1.2.0 / ⏳ manual | Mac adaptation merged from `feature/macos`; built, ad-hoc signed and e2e-tested on GitHub's macOS runners; hands-on test by a friend pending (docs/MAC_TESTING.md) |
@@ -48,7 +48,7 @@ HTTP cache capped from the allowance; shader cache disabled; cookie encryption f
 | 15 | No AI/telemetry/analytics | ✅ none in Calyx; Proton's blocked by default |
 | 16 | Windows 11 & Arch | ✅ Windows tested / ⏳ Arch runtime test by owner (packages build + unit tests pass in Linux CI; no Linux machine available to the developer) |
 | 17–18 | Visual improvement; responsive | ✅ shell & sign-in screenshots; ⏳ owner mailbox review |
-| 19 | Proton security not weakened | ✅ no CSP/header changes, no injected JS, sandbox, fuses |
+| 19 | Proton security not weakened | ✅ no CSP/header changes, no scripts in Proton's main world (helpers run in isolated worlds, see SECURITY.md), sandbox, fuses |
 | 20 | Installable without dev tools | ✅ installer/portable |
 
 ## Known issues / limitations
@@ -63,7 +63,8 @@ HTTP cache capped from the allowance; shader cache disabled; cookie encryption f
 * Builds are not code-signed (SmartScreen warning on first run).
 * Installed size (~310 MB) is dominated by Electron/Chromium.
 * Attachment capture relies on Proton's attachment list markup (`data-testid="attachment-item…"`) and its file-saver download; if Proton changes it, clicks fall back to Proton's own preview. Verified against Proton's source and synthetic markup, not yet against the signed-in mailbox.
-* PowerPoint preview is simplified (text, pictures, tables); legacy .doc/.ppt are not previewed.
+* PowerPoint preview draws shapes, connectors, text, pictures and tables, but some effects can differ from PowerPoint, and animations and embedded media are not shown (docs/USER_GUIDE.md); legacy .doc/.ppt are not previewed.
+* Pasted-text styling relies on Proton's composer markup (`rooster-iframe`, `#rooster-editor`); if Proton changes it, text pastes as Proton normally does.
 * Taskbar pinning cannot be automated on Windows (guidance shown instead).
 * No forensic-erasure guarantee for temporary data; see STORAGE.md → Attachment previews.
 * Windows unread badge shows the count of the *current* folder (from Proton's title).
