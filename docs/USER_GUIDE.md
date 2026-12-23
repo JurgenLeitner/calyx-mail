@@ -116,6 +116,23 @@ and size in *Settings → Mailbox layout → Writing*, or pick *Plain text* (no 
 *As copied* (Proton's normal behaviour). Pictures paste as usual. The font you *type* in
 is Proton's setting: *Proton Mail settings → Messages and composing*.
 
+## Sending files and email links
+* **From Windows:** right-click one or more files (up to 15 at once) and choose **Send with
+  Calyx**; on Windows 11 it is under *Show more options* (or Shift + right-click). Calyx
+  opens a new message with the files attached.
+* **Desktop icon:** drop files on it for the same result.
+* **Mailbox window:** drop files anywhere on the mailbox to start a new message. Drop them on
+  a message you are writing to add them to that one. To reach a window that is behind others,
+  drag over its taskbar button and wait until it comes forward. Dropping on the taskbar button
+  itself normally does not work: Windows uses that to pin files.
+* **Email links:** in *Settings → Window & startup → Sending from other apps* choose **Open
+  Windows settings** and set Calyx for *MAILTO*. Windows only lets you do this yourself.
+
+If you are not signed in, the message opens once you are. Folders can't be attached; zip them
+first. Proton's limits apply (25 MB and 100 files per message), and for pictures Proton asks
+whether to place them in the text or attach them. Calyx never sends anything by itself. The
+Windows entries belong to the installed app, not the portable one, and uninstalling removes them.
+
 ## Right-click, spelling and links
 **Right-click** in a text field for cut, copy, paste, *paste without formatting* and
 select all; on selected text to copy it; on a link to open it in your browser or copy

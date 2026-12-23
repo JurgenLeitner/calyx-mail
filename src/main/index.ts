@@ -16,6 +16,7 @@ import {ComposerPaste, pasteStyle} from "./composer.js";
 import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, handleClassicDownload, resolveDownloadFolder, revealFile, saveBytes, TrayController} from "./desktop.js";
 import {canInstallUpdateFromFile, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
 import {checkForUpdates} from "./updater.js";
+import {parseLaunchArgs, type LaunchRequest} from "./launch-args.js";
 import {createLogger, initLogger} from "./logger.js";
 import {installMacMenu} from "./macos.js";
 import {installNetworkPolicy, lockDownShellSession, networkDiagnostics, purifyUserAgent} from "./network.js";
@@ -32,7 +33,9 @@ import {
     registerPrivilegedSchemes,
     registerUiProtocol,
 } from "./security.js";
+import {SendService} from "./send.js";
 import {runStartupCleanup, StorageManager} from "./storage.js";
+import {openDefaultApps, syncWindowsEntries, windowsEntriesSupported} from "./windows-entries.js";
 import {MainWindow} from "./window.js";
 
 const MB = 1024 * 1024;
@@ -91,7 +94,11 @@ if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 // Windows/Linux: no menu bar. macOS gets its standard application menu in bootstrap().
 if (process.platform !== "darwin") Menu.setApplicationMenu(null);
 
-if (!app.requestSingleInstanceLock()) {
+// Passed to a running Calyx as it is: Chromium may reorder the command line it forwards itself.
+const launch = {args: process.argv.slice(1), cwd: process.cwd()};
+const launchRequest = (args: readonly string[], cwd: string): LaunchRequest => parseLaunchArgs(args, cwd, app.isPackaged ? [] : [path.resolve(app.getAppPath())]);
+
+if (!app.requestSingleInstanceLock(launch)) {
     app.quit();
 } else {
     void app.whenReady().then(bootstrap).catch((e) => {
@@ -301,6 +308,7 @@ async function bootstrap(): Promise<void> {
 
     registerIpc();
     createMainWindow();
+    void syncWindowsEntries(prefsStore.get().windows);
 
     nativeTheme.on("updated", () => {
         if (prefsStore.get().appearance.theme === "system") void applyAppearance();
@@ -321,6 +329,7 @@ async function bootstrap(): Promise<void> {
         if (next.tray.enabled !== prev.tray.enabled) tray.sync(next.tray.enabled);
         if (next.attachments.openOnClick !== prev.attachments.openOnClick || next.attachments.messageWindows !== prev.attachments.messageWindows) attachments.refreshClickHandler();
         if (JSON.stringify(next.composer) !== JSON.stringify(prev.composer)) composerPaste.refresh();
+        if (JSON.stringify(next.windows) !== JSON.stringify(prev.windows)) void syncWindowsEntries(next.windows);
         if (next.startup.launchAtLogin !== prev.startup.launchAtLogin) applyLaunchAtLogin(next.startup.launchAtLogin);
         if (next.privacy.spellcheck !== prev.privacy.spellcheck || next.privacy.spellLanguages.join() !== prev.privacy.spellLanguages.join()) applySpelling(protonSession, next.privacy);
         if (next.notifications.unreadBadge !== prev.notifications.unreadBadge && mainWindow) {
@@ -359,6 +368,7 @@ function createMainWindow(): void {
     composerPaste.attach(mainWindow.proton.webContents);
     attachments.attachToProton(mainWindow.proton.webContents);
     mailbox.attach(mainWindow.proton.webContents);
+    send.attach(mainWindow.proton.webContents);
     mainWindow.proton.webContents.on("did-create-window", (child) => presentation.attach(child.webContents));
     mainWindow.win.on("closed", () => {
         mainWindow = null;
@@ -368,7 +378,21 @@ function createMainWindow(): void {
     });
 }
 
-app.on("second-instance", () => mainWindow?.show());
+const send = new SendService({
+    contents: () => mainWindow?.proton.webContents ?? null,
+    reveal: () => {
+        mainWindow?.show();
+        if (mainWindow?.shellState.settingsOpen) mainWindow.setState({settingsOpen: false});
+    },
+    toast: (t) => mainWindow?.toast(t),
+});
+send.handle(launchRequest(launch.args, launch.cwd));
+
+app.on("second-instance", (_e, _argv, _cwd, data) => {
+    mainWindow?.show();
+    const d = data as {args?: unknown; cwd?: unknown} | null;
+    if (d && Array.isArray(d.args) && d.args.every((a) => typeof a === "string") && typeof d.cwd === "string") send.handle(launchRequest(d.args as string[], d.cwd));
+});
 // macOS: clicking the Dock icon brings the (hidden) window back.
 app.on("activate", () => mainWindow?.show());
 
@@ -486,6 +510,9 @@ async function handleAction(action: AppAction): Promise<void> {
             // Proton's own settings, in the user's browser (not inside Calyx).
             openExternalSafely(PROTON_SETTINGS_URL);
             break;
+        case "open-default-apps":
+            openDefaultApps();
+            break;
         case "check-updates":
             await checkForUpdates({parent: () => mainWindow?.win ?? null, toast: (t) => mainWindow?.toast(t)});
             break;
@@ -540,6 +567,7 @@ function registerIpc(): void {
         portable: !!process.env["PORTABLE_EXECUTABLE_DIR"],
         packaged: app.isPackaged,
         canInstallUpdate: canInstallUpdateFromFile(),
+        windowsEntries: windowsEntriesSupported(),
         safeMode,
     }));
     handle("app:action", (action) => {

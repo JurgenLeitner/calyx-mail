@@ -46,6 +46,7 @@ export const APP_ACTIONS = [
     "check-updates",
     "install-update",
     "open-proton-settings",
+    "open-default-apps",
     "quit",
 ] as const;
 export type AppAction = (typeof APP_ACTIONS)[number];
@@ -136,6 +137,8 @@ export interface AppInfo {
     packaged: boolean;
     /** "Install update from file" is available (installed Windows build). */
     canInstallUpdate: boolean;
+    /** Explorer's "Send with Calyx" and the e-mail link handler can be set up (installed Windows build). */
+    windowsEntries: boolean;
     safeMode: boolean;
 }
 
