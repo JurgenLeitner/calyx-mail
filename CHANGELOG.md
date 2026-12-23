@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (macOS only)
+
+### Added
+- **Note before macOS asks for a password.** On the first start of each version, Calyx
+  explains the "Calyx Safe Storage" question before it can appear: which password it
+  wants, what to click and where to look if the window is hidden.
+
 ## 1.5.1 — 2026-12-21
 
 ### Added

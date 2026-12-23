@@ -49,8 +49,10 @@ temporary folder on each start, so it starts a little slower than the installed 
    *Options → Keep in Dock*.
 
 Data lives in `~/Library/Application Support/Calyx`; the sign-in cookies are
-encrypted with a key kept in your login Keychain (macOS may ask once to allow
-"Calyx Safe Storage"). To uninstall, quit Calyx and move it from Applications to
+encrypted with a key kept in your login Keychain. macOS may ask to allow
+"Calyx Safe Storage" on the first start and after an update: enter the password you
+use to log in to the Mac (not your Proton password) and click **Always Allow**. If
+Calyx seems stuck, look for that window behind your other windows. To uninstall, quit Calyx and move it from Applications to
 the Bin; delete the data folder too if you want everything gone.
 
 On a Mac, closing the window keeps Calyx running in the Dock (as Mail does); quit

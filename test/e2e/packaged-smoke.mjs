@@ -21,6 +21,13 @@ const out = path.join(root, "test", ".artifacts");
 fs.mkdirSync(out, {recursive: true});
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// macOS: the Keychain note waits for a click; mark it as seen for this version.
+if (process.platform === "darwin") {
+    const {version} = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+    fs.mkdirSync(path.join(dataParent, "Calyx-data"), {recursive: true});
+    fs.writeFileSync(path.join(dataParent, "Calyx-data", "keychain-note.json"), JSON.stringify({version}));
+}
+
 // 1. Debug switches without the unlock flag must be refused.
 {
     const p = spawn(exe, ["--remote-debugging-port=9334"], {env: {...process.env, PORTABLE_EXECUTABLE_DIR: dataParent}});
