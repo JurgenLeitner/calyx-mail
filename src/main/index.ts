@@ -16,6 +16,7 @@ import {ComposerPaste, pasteStyle} from "./composer.js";
 import {applyLaunchAtLogin, applyUnreadBadge, chooseFolder, handleClassicDownload, resolveDownloadFolder, revealFile, saveBytes, TrayController} from "./desktop.js";
 import {canInstallUpdateFromFile, installUpdateFromFile, setShortcut, shortcutStatus} from "./integration.js";
 import {checkForUpdates} from "./updater.js";
+import {keychainNoteNeeded, rememberKeychainNote, showKeychainNote} from "./keychain-note.js";
 import {createLogger, initLogger} from "./logger.js";
 import {installMacMenu} from "./macos.js";
 import {installNetworkPolicy, lockDownShellSession, networkDiagnostics, purifyUserAgent} from "./network.js";
@@ -146,6 +147,10 @@ const applyAppearance = async (): Promise<void> => {
 };
 
 async function bootstrap(): Promise<void> {
+    // Must come before any session is used: that is what can make macOS ask for the Keychain.
+    const keychainNote = keychainNoteNeeded({platform: process.platform, packaged: app.isPackaged, version: app.getVersion(), dataDir});
+    if (keychainNote) await showKeychainNote();
+
     const shellSession = session.defaultSession;
     registerUiProtocol(shellSession);
     lockDownShellSession(shellSession);
@@ -301,6 +306,7 @@ async function bootstrap(): Promise<void> {
 
     registerIpc();
     createMainWindow();
+    if (keychainNote) mainWindow?.proton.webContents.once("did-finish-load", () => rememberKeychainNote(dataDir, app.getVersion()));
 
     nativeTheme.on("updated", () => {
         if (prefsStore.get().appearance.theme === "system") void applyAppearance();

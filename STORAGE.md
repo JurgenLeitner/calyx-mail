@@ -33,6 +33,7 @@ never counted and are never stored inside the data folder.
 | Crash dumps (`Crashpad/`) | Could contain process memory. | No uploads; **deleted at every start**. |
 | Application updates | Calyx has no auto-updater (no background downloads). | Updates are installed manually from releases. |
 | `preferences.json` | Settings only, ~1 KB. | — |
+| `keychain-note.json` | macOS only: the version whose Keychain note was shown. | — |
 
 ## Allowance
 

@@ -1,6 +1,7 @@
 // Unit tests for pure logic (run against the compiled output in dist/).
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {test} from "node:test";
@@ -318,4 +319,27 @@ test("prefs: pasted-text font and size come from the fixed lists", () => {
     assert.deepEqual(ok.composer, {paste: "plain", pasteFont: "georgia", pasteSize: 18});
     const composer = require(path.join(dist, "main", "composer.js"));
     assert.deepEqual(composer.pasteStyle(ok.composer), {mode: "plain", font: "Georgia, serif", size: 18});
+});
+
+test("keychain note: installed Macs only, once per version, again after a start that got stuck", () => {
+    // The module imports Electron, which plain Node resolves to a path string; only its pure parts are used.
+    const note = require(path.join(dist, "main", "keychain-note.js"));
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "calyx-note-"));
+    const env = {platform: "darwin", packaged: true, version: "1.2.3", dataDir};
+    try {
+        assert.equal(note.keychainNoteNeeded({...env, platform: "win32"}), false);
+        assert.equal(note.keychainNoteNeeded({...env, platform: "linux"}), false);
+        assert.equal(note.keychainNoteNeeded({...env, packaged: false}), false);
+        assert.equal(note.keychainNoteNeeded(env), true);
+        assert.equal(note.keychainNoteNeeded(env), true);
+        note.rememberKeychainNote(dataDir, "1.2.3");
+        assert.equal(note.keychainNoteNeeded(env), false);
+        assert.equal(note.keychainNoteNeeded({...env, version: "1.2.4"}), true);
+        fs.writeFileSync(path.join(dataDir, note.KEYCHAIN_NOTE_FILE), "null");
+        assert.equal(note.keychainNoteNeeded(env), true);
+    } finally {
+        fs.rmSync(dataDir, {recursive: true, force: true});
+    }
+    assert.match(note.keychainNoteText.detail, /log in to this Mac/);
+    assert.match(note.keychainNoteText.detail, /Always Allow/);
 });
