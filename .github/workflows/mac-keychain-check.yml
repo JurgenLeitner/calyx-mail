@@ -1,0 +1,27 @@
+# Diagnostic: when does macOS ask for the Keychain item? Synthetic profiles, no sign-in.
+name: mac-keychain-check
+on:
+  push:
+    branches: ["test/mac-keychain-intel"]
+permissions:
+  contents: read
+jobs:
+  keychain:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.5.1 -D dl -p Calyx-1.5.1-mac-x64.dmg -p SHA256SUMS-mac.txt
+          cd dl && grep mac-x64.dmg SHA256SUMS-mac.txt | shasum -a 256 -c -
+      - name: Keychain checks
+        timeout-minutes: 10
+        run: bash scripts/mac-keychain-check.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: {name: keychain, path: out/}
