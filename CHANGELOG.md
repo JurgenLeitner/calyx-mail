@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 — 2026-12-23
 
 ### Added
 - **Send with Calyx (Windows).** Right-click one or more files and choose *Send with Calyx*
