@@ -7,8 +7,12 @@ permissions:
   contents: read
 jobs:
   keychain:
-    runs-on: macos-15-intel
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -17,11 +21,20 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.5.1 -D dl -p Calyx-1.5.1-mac-x64.dmg -p SHA256SUMS-mac.txt
-          cd dl && grep mac-x64.dmg SHA256SUMS-mac.txt | shasum -a 256 -c -
+          gh release download v1.5.1 -D dl -p "Calyx-1.5.1-mac-*.dmg" -p SHA256SUMS-mac.txt
+          cd dl && grep dmg SHA256SUMS-mac.txt | shasum -a 256 -c -
+      - name: Build the version with the note
+        run: |
+          export CALYX_MAC_ARCHS=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
+          npm test
+          npm run dist:mac
       - name: Keychain checks
         timeout-minutes: 10
         run: bash scripts/mac-keychain-check.sh
+      - name: Packaged smoke test
+        if: always()
+        timeout-minutes: 5
+        run: node test/e2e/packaged-smoke.mjs
       - uses: actions/upload-artifact@v5
         if: always()
-        with: {name: keychain, path: out/}
+        with: {name: "keychain-${{ matrix.os }}", path: out/}

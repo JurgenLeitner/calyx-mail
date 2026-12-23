@@ -1,6 +1,8 @@
 #!/bin/bash
 # CI Macs only: what happens when macOS has to ask before Calyx may use its Keychain item.
 set -u
+ARCH=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
+sw_vers -productVersion; uname -m
 [ "${GITHUB_ACTIONS:-}" = "true" ] || { echo "CI only"; exit 1; }
 mkdir -p out
 cat > /tmp/windows.swift <<'SWIFT'
@@ -55,10 +57,36 @@ calyx() { # name
     [ -n "$pid" ] && { sample "$pid" 2 -file "out/calyx-$1-main.txt" >/dev/null 2>&1; echo "  waiting in Keychain: $(grep -cE 'SecKeychain|SecItem' "out/calyx-$1-main.txt")"; grep -m1 -A60 "Call graph" "out/calyx-$1-main.txt" | cut -c1-140; }
     pkill -9 -x Calyx; pkill -9 -f Calyx.app; pkill SecurityAgent; sleep 2
 }
-m=$(mktemp -d); hdiutil attach -nobrowse -quiet -mountpoint "$m" dl/Calyx-1.5.1-mac-x64.dmg
+m=$(mktemp -d); hdiutil attach -nobrowse -quiet -mountpoint "$m" dl/Calyx-1.5.1-mac-$ARCH.dmg
 rm -rf /Applications/Calyx.app; ditto "$m/Calyx.app" /Applications/Calyx.app; hdiutil detach -quiet "$m"
 security delete-generic-password -s "Calyx Safe Storage" >/dev/null 2>&1
 calyx no-item
 foreign_item Calyx
 calyx must-ask
+
+# ---- the new build with the note
+OUTDIR=release/$([ "$ARCH" = arm64 ] && echo mac-arm64 || echo mac)
+DATA="$HOME/Library/Application Support/Calyx"
+[ -d "$OUTDIR/Calyx.app" ] || { echo "RESULT new build missing"; exit 1; }
+rm -rf /Applications/Calyx.app; ditto "$OUTDIR/Calyx.app" /Applications/Calyx.app
+start() { open -a /Applications/Calyx.app; sleep 6; }
+stop() { pkill -9 -x Calyx; pkill -9 -f Calyx.app; pkill SecurityAgent; sleep 2; }
+shot() { echo "  $1 windows: $(/tmp/windows)"; screencapture -x "out/new-$1.png"; }
+press_continue() { osascript -e 'tell application "System Events" to tell process "Calyx" to click button "Continue" of window 1' 2>&1 || osascript -e 'tell application "System Events" to key code 36' 2>&1; }
+
+echo; echo "=== new build: macOS must ask"
+rm -rf "$DATA"; foreign_item Calyx
+start; shot ask-1-note
+press_continue; sleep 6; shot ask-2-after-continue
+[ -f "$DATA/keychain-note.json" ] && echo "RESULT note wrongly marked as seen" || echo "RESULT note not marked as seen while waiting (right)"
+stop
+start; shot ask-3-started-again; stop
+
+echo; echo "=== new build: nothing to ask"
+rm -rf "$DATA"; security delete-generic-password -s "Calyx Safe Storage" >/dev/null 2>&1
+start; shot free-1-note
+press_continue; sleep 20; shot free-2-after-continue
+cat "$DATA/keychain-note.json" 2>/dev/null && echo "  RESULT note marked as seen (right)" || echo "RESULT note NOT marked as seen"
+stop
+start; sleep 6; shot free-3-second-start; stop
 exit 0
