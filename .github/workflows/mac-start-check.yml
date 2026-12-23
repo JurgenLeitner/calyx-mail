@@ -1,0 +1,52 @@
+# Diagnostic: starts the published Apple Silicon build on Apple Silicon Macs.
+# Synthetic, empty profile; never signs in. Read-only access to the repository.
+name: mac-start-check
+
+on:
+  push:
+    branches: ["test/mac-arm64-start"]
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Download and verify published builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for v in 1.5.0 1.5.1; do
+            mkdir -p dl/$v
+            gh release download v$v -D dl/$v -p "Calyx-$v-mac-arm64.dmg" -p SHA256SUMS-mac.txt
+            (cd dl/$v && grep "Calyx-$v-mac-arm64.dmg" SHA256SUMS-mac.txt | shasum -a 256 -c -)
+          done
+      - name: Start checks
+        timeout-minutes: 10
+        run: bash scripts/mac-start-check.sh
+      - name: Packaged smoke test on the published 1.5.1
+        if: always()
+        timeout-minutes: 5
+        run: |
+          pkill -x Calyx || true
+          mkdir -p release/mac-arm64
+          ditto /Applications/Calyx.app release/mac-arm64/Calyx.app
+          node test/e2e/packaged-smoke.mjs
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: start-${{ matrix.os }}
+          path: out/
+          if-no-files-found: warn
