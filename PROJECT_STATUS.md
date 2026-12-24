@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-23 — v1.6.0_
+_Last updated: 2026-12-24 — v1.6.0_
 
 ## Where things are
 
