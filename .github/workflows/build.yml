@@ -80,6 +80,8 @@ jobs:
         run: node test/e2e/office.mjs
       - name: Pasted text font tests
         run: node test/e2e/composer.mjs
+      - name: Sending from outside tests (links, files, drops)
+        run: node test/e2e/send.mjs
       - name: Build, sign ad hoc, package (arm64 + x64)
         run: npm run dist:mac
         env:

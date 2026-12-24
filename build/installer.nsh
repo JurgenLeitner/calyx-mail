@@ -73,5 +73,10 @@
   ${IfNot} ${isUpdated}
     Delete "$DESKTOP\${SHORTCUT_NAME}.lnk"
     DeleteRegValue HKCU "${INSTALL_REGISTRY_KEY}" CalyxInstalled
+    ; Entries written by the app (src/main/windows-entries.ts).
+    DeleteRegKey HKCU "Software\Classes\*\shell\Calyx.Send"
+    DeleteRegKey HKCU "Software\Classes\Calyx.Url.mailto"
+    DeleteRegKey HKCU "Software\Calyx"
+    DeleteRegValue HKCU "Software\RegisteredApplications" "Calyx"
   ${EndIf}
 !macroend

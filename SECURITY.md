@@ -75,6 +75,18 @@ security-sensitive work, unchanged; Calyx adds presentation only.**
   hands it to Proton's editor as a normal paste, so Proton's own paste sanitising still
   runs. Pastes with files (pictures) are not touched. The font comes from a fixed list;
   nothing is stored or sent.
+* **Messages started elsewhere (isolated world 1007, `main/send.ts`).** Email links, files
+  passed on the command line and files dropped on the mailbox open a new message through
+  Proton's own `open-composer-with-mailto` event and its composer's file field. Any program can
+  start Calyx with arguments, so they are treated as hostile: links are rebuilt from recipient,
+  subject and text only (control characters removed, no attachments, 30,000 characters at
+  most), and a start as link handler ignores every other argument, so a web page can never
+  attach a file. Files named on the command line are handed to the field by Chromium's
+  in-process debugger (`DOM.setFileInputFiles`, as a file dialog does), attached only for that
+  moment and without opening a port; Calyx does not read, copy or log them. Dropped files stay
+  in the page. **Nothing is sent without the user pressing Send.**
+* **Windows entries (`main/windows-entries.ts`)** are written under `HKEY_CURRENT_USER` only,
+  by the installed app, can be turned off in Settings and are removed by the uninstaller.
 * **Spelling.** Windows and macOS use the system's spell checker. On Linux, Chromium
   downloads each chosen dictionary once from Google (no text is sent), so spell
   checking is off by default there and that one host is allowed only while it is on.

@@ -418,6 +418,7 @@ export class SettingsPanel {
                       this.row("Minimise to the tray", "Minimising hides the window from the taskbar; click the tray icon to bring it back.", this.toggle("min-tray", t.minimizeToTray, (v) => void this.set({tray: {minimizeToTray: v}}), !t.enabled)),
                   ),
             this.shortcutsGroup(),
+            this.info.platform === "win32" ? this.windowsGroup() : h("span"),
             this.group(
                 "Startup",
                 this.row("Launch at login", this.info.packaged ? "Start Calyx when you sign in to your computer." : "Available in the installed app only.", this.toggle("login", this.prefs.startup.launchAtLogin, (v) => void this.set({startup: {launchAtLogin: v}}), !this.info.packaged)),
@@ -430,6 +431,30 @@ export class SettingsPanel {
                   )
                 : h("span"),
         ];
+    }
+
+    private windowsGroup(): HTMLElement {
+        const w = this.prefs.windows;
+        const can = this.info.windowsEntries;
+        return this.group(
+            "Sending from other apps",
+            this.row(
+                "“Send with Calyx” in the right-click menu",
+                "Right-click files in Windows and start a new message with them attached (on Windows 11 under “Show more options”). Dropping files on the Calyx desktop icon or anywhere on the mailbox does the same.",
+                this.toggle("win-send", w.sendMenu, (v) => void this.set({windows: {sendMenu: v}}), !can),
+            ),
+            this.row(
+                "Offer Calyx for email links",
+                "Lists Calyx among the email apps you can choose in Windows. Clicking an email address then opens a new message here.",
+                this.toggle("win-mailto", w.mailLinks, (v) => void this.set({windows: {mailLinks: v}}), !can),
+            ),
+            this.row(
+                "Make Calyx your email app",
+                "Windows only lets you choose this yourself: set Calyx for MAILTO on the page that opens.",
+                h("button", {class: "btn", "data-key": "win-defaults", disabled: !can || !w.mailLinks, on: {click: () => void action("open-default-apps")}}, "Open Windows settings"),
+            ),
+            this.note(can ? "Calyx only prepares the message. Nothing is sent until you press Send." : "Available in the installed Windows app only."),
+        );
     }
 
     private shortcutsGroup(): HTMLElement {

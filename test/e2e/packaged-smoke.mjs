@@ -9,8 +9,10 @@ import {chromium} from "playwright-core";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const macApp = process.arch === "arm64" ? "mac-arm64" : "mac";
-const exe =
-    process.platform === "win32"
+// Optional argument: another copy of the program to test.
+const exe = process.argv[2]
+    ? path.resolve(process.argv[2])
+    : process.platform === "win32"
         ? path.join(root, "release", "win-unpacked", "Calyx.exe")
         : process.platform === "darwin"
           ? path.join(root, "release", macApp, "Calyx.app", "Contents", "MacOS", "Calyx")
@@ -120,6 +122,47 @@ console.log(`  ok   storage after first launch: ${(report.total / 1048576).toFix
     await viewer.screenshot({path: path.join(out, "31-packaged-viewer.png")});
     await viewer.close();
     console.log("  ok   packaged attachment viewer renders a PDF with pdf.js from the app archive");
+}
+
+// 4. A second start with a file or an e-mail link (as Windows does) reaches the running copy.
+{
+    await proton.goto("https://mail.proton.me/robots.txt");
+    await proton.waitForLoadState("load");
+    await proton.evaluate(() => {
+        window.__got = [];
+        const b = document.createElement("button");
+        b.dataset.testid = "sidebar:compose";
+        document.body.replaceChildren(b);
+        document.addEventListener("open-composer-with-mailto", (e) => {
+            const rec = {mailto: e.detail?.mailto ?? null, files: []};
+            window.__got.push(rec);
+            const s = document.createElement("section");
+            s.className = "composer";
+            const i = Object.assign(document.createElement("input"), {type: "file", multiple: true});
+            i.dataset.testid = "composer-attachments-button";
+            i.addEventListener("change", async () => {
+                for (const f of [...i.files]) rec.files.push([f.name, await f.text()]);
+            });
+            s.append(i);
+            document.body.append(s);
+        });
+    });
+    const file = path.join(dataParent, "Smoke file (1).txt");
+    fs.writeFileSync(file, "SYNTHETIC");
+    const again = (...args) => new Promise((r) => spawn(exe, args, {env: {...process.env, PORTABLE_EXECUTABLE_DIR: dataParent}, stdio: "ignore"}).on("exit", r));
+    const got = async (n) => {
+        for (let i = 0; i < 60; i++) {
+            const g = await proton.evaluate(() => window.__got);
+            if (g.length >= n && (n > 1 || g[0].files.length)) return g;
+            await sleep(250);
+        }
+        throw new Error(`request ${n} did not arrive: ${JSON.stringify(await proton.evaluate(() => window.__got))}`);
+    };
+    await again("--", file);
+    assert.deepEqual((await got(1))[0], {mailto: null, files: [["Smoke file (1).txt", "SYNTHETIC"]]});
+    await again("--mail-link", "--", "mailto:ann@example.com?subject=Hi");
+    assert.deepEqual((await got(2))[1], {mailto: "mailto:ann@example.com?subject=Hi", files: []});
+    console.log("  ok   a file and an e-mail link from a second start open messages in the running copy");
 }
 
 await browser.close().catch(() => undefined);

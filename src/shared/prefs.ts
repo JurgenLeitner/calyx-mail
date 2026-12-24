@@ -70,6 +70,13 @@ export interface Prefs {
     startup: {
         launchAtLogin: boolean;
     };
+    /** Entries in Windows, installed app only (see windows-entries.ts). */
+    windows: {
+        /** "Send with Calyx" in Explorer's right-click menu. */
+        sendMenu: boolean;
+        /** Offer Calyx as an e-mail app for mailto links; the user still chooses it in Windows. */
+        mailLinks: boolean;
+    };
     composer: {
         /** Text pasted into an e-mail: "font" keeps bold, lists and links but uses the font and size below; "plain" drops all formatting; "original" leaves it as copied. */
         paste: "font" | "plain" | "original";
@@ -188,6 +195,10 @@ export const defaultPrefs = (): Prefs => ({
     startup: {
         launchAtLogin: false,
     },
+    windows: {
+        sendMenu: true,
+        mailLinks: true,
+    },
     composer: {
         paste: "font",
         pasteFont: "helvetica",
@@ -264,6 +275,7 @@ export const sanitizePrefs = (input: unknown): Prefs => {
     const t = section(root["tray"]);
     const cm = section(root["composer"]);
     const s = section(root["startup"]);
+    const we = section(root["windows"]);
     const dl = section(root["downloads"]);
     const at = section(root["attachments"]);
     const st = section(root["storage"]);
@@ -311,6 +323,10 @@ export const sanitizePrefs = (input: unknown): Prefs => {
         },
         startup: {
             launchAtLogin: bool(s["launchAtLogin"], d.startup.launchAtLogin),
+        },
+        windows: {
+            sendMenu: bool(we["sendMenu"], d.windows.sendMenu),
+            mailLinks: bool(we["mailLinks"], d.windows.mailLinks),
         },
         composer: {
             paste: oneOf(cm["paste"], ["font", "plain", "original"] as const, d.composer.paste),

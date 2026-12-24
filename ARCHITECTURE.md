@@ -135,6 +135,7 @@ security model is exactly the one Proton ships.
 | 2026-12-17 | Proton diagnostic telemetry blocked by default (toggle) | "No telemetry" requirement |
 | 2026-12-17 | GPU shader disk cache disabled | Saves ~10 MB with negligible cost |
 | 2026-12-17 | Linux spell-check opt-in | Chromium fetches dictionaries from Google on Linux |
+| 2026-12-23 | Send from Windows: per-user Explorer verb, desktop-icon drops, mailto registration and drops on the mailbox, all through Proton's own compose event and file field (world 1007) | Owner request. A Simple MAPI DLL for Word's "Send as attachment" was rejected: native code in two bitnesses inside Office, unsigned. The short Windows 11 menu needs a signed package |
 | 2026-12-21 | Pasted text in the composer takes a chosen font and size: world-1006 capture listener rewrites a copy of the clipboard and re-dispatches it to Proton's Rooster editor | Owner request; Proton keeps pasted fonts, and re-dispatching keeps Proton's own paste handling (sanitising, images, undo) |
 | 2026-12-21 | Native right-click menu (main process, from Chromium's context-menu data) with spelling languages; link hint in isolated world 1005; closing to the tray minimises (taskbar icon stays); draft-first releases with `scripts/verify-release.mjs` | Ported from Central Station; Proton has no menu for text and links, and Electron shows no status bar |
 | 2026-12-17 | GPL-3.0-or-later | Compatible with ElectronMail and Proton WebClients licences |

@@ -319,3 +319,32 @@ test("prefs: pasted-text font and size come from the fixed lists", () => {
     const composer = require(path.join(dist, "main", "composer.js"));
     assert.deepEqual(composer.pasteStyle(ok.composer), {mode: "plain", font: "Georgia, serif", size: 18});
 });
+
+const launch = require(path.join(dist, "main", "launch-args.js"));
+
+test("launch arguments: files, switches, links and hostile input", () => {
+    const cwd = path.resolve("/work");
+    const abs = path.resolve("/data/Report 1.docx");
+    const parse = (...a) => launch.parseLaunchArgs(a, cwd, [cwd]);
+    assert.deepEqual(parse(), {mailto: null, files: []});
+    assert.deepEqual(parse("--safe-mode", "--", abs, "b.txt", abs).files, [abs, path.join(cwd, "b.txt")]);
+    assert.deepEqual(parse(".", "--remote-debugging-port=0").files, []);
+    assert.deepEqual(parse("--", "--odd name.txt").files, [path.join(cwd, "--odd name.txt")]);
+    assert.deepEqual(parse("https://example.com/x", "calyx://app/").files, []);
+    // The link handler takes one link and never a file, wherever it stands.
+    assert.deepEqual(parse("--mail-link", "--", "mailto:a@example.com", abs), {mailto: "mailto:a@example.com", files: []});
+    assert.deepEqual(parse(abs, "--mail-link", "--", "x"), {mailto: null, files: []});
+    assert.deepEqual(parse(abs, "mailto:a@example.com").files, []);
+});
+
+test("mail links: only the fields Proton knows, no header injection", () => {
+    const c = launch.cleanMailto;
+    assert.equal(c("https://example.com"), null);
+    assert.equal(c("mailto:" + "a".repeat(40000)), null);
+    assert.equal(c("MAILTO:a@example.com,b@example.com"), "mailto:a@example.com,b@example.com");
+    assert.equal(c("mailto:a@example.com?attach=C:\\x&subject=Hi%20you&body=1%0D%0A2"), "mailto:a@example.com?subject=Hi%20you&body=1%0D%0A2");
+    assert.equal(c("mailto:?to=a@example.com&to=b@example.com"), "mailto:a@example.com,b@example.com");
+    assert.equal(c("mailto:a@example.com?subject=x%0ABcc:%20e@example.com"), "mailto:a@example.com?subject=x%20Bcc%3A%20e%40example.com");
+    assert.equal(c("mailto:a@example.com?subject=100%"), "mailto:a@example.com?subject=100%25");
+    assert.equal(c("mailto:"), "mailto:");
+});

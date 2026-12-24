@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0 — 2026-12-24
+
+### Added
+- **Send with Calyx (Windows).** Right-click one or more files and choose *Send with Calyx*
+  (on Windows 11 under *Show more options*) to start a new message with them attached.
+  Dropping files on the Calyx desktop icon does the same.
+- **Drop files anywhere on the mailbox** to start a new message with them attached. Dropping
+  on a message you are writing still adds them to that message.
+- **Email links (Windows).** Calyx can be chosen as the email app in Windows, so clicking an
+  email address opens a new message with recipient, subject and text filled in.
+- *Settings → Window & startup → Sending from other apps* turns these entries on or off
+  (installed app only). Calyx only prepares messages; nothing is sent until you press Send.
+
 ## 1.5.1 — 2026-12-21
 
 ### Added
